@@ -11,6 +11,7 @@
 | 本ファイル | パターンの説明と、自プロジェクトへの適用手順 |
 | [scripts/wt-new.sh](scripts/wt-new.sh) | **【具体例】** Laravel + Sail + MySQL + Vite + Storybook + pnpm 構成での実装サンプル（`keiba-db-gen2` 出典） |
 | [scripts/wt-rm.sh](scripts/wt-rm.sh) | 同上（削除側） |
+| [scripts/lib/worktree-registry-lock.sh](scripts/lib/worktree-registry-lock.sh) | `.worktree-registry` の書き換えを直列化する排他ロック（wt-new.sh / wt-rm.sh から source する。構成に依存しないためそのまま使える） |
 
 ---
 
@@ -36,6 +37,7 @@
 | 依存解決 | worktree 作成直後に各パッケージマネージャの install を実行 | 各ツール（composer / pnpm / pip / cargo 等）に合わせる |
 | コンテナ停止 | worktree 削除時に対応するコンテナを止めてから `git worktree remove` | 止め忘れるとボリュームやネットワークが残るため必須 |
 | `COMPOSE_PROJECT_NAME` ずらし | Docker Compose のネットワーク・ボリューム名を worktree ごとに分離 | offset を含む名前にする（例: `myapp-wt-${offset}`） |
+| registry の排他ロック | 複数プロセスが同時に wt-new.sh / wt-rm.sh を実行しても registry の更新が失われないようにする | `/auto-loop-parallel` のように系統を並列に起動すると同時実行が起きる。flock は macOS に標準で無いため、アトミックに作成できる `mkdir` をロックに使う（`scripts/lib/worktree-registry-lock.sh`） |
 
 ### 想定するインターフェース
 

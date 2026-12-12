@@ -1,6 +1,6 @@
 # オーケストレーター共通ロジック
 
-`refactor-auto`・`bugfix-auto`・`dev-auto` の SKILL.md オーケストレーターが共有するロジックの集約先。
+`refactor-auto`・`bugfix-auto`・`dev-auto`・`docs-auto` の SKILL.md オーケストレーターが共有するロジックの集約先。
 このファイルは `SKILL.md` という名前を持たないため、スキルとしては起動できない
 （`.claude/skills/bugfix-auto/judgment-criteria.md` と同じ扱いの補助ファイル）。
 各 SKILL.md からは明示パスでの `Read` により参照する。
@@ -11,7 +11,7 @@
 
 ## Step 0 開始時ガード
 
-参照元: `refactor-auto`・`bugfix-auto`・`dev-auto` の Step 0（「main ブランチガード / 開始時ガード
+参照元: `refactor-auto`・`bugfix-auto`・`dev-auto`・`docs-auto` の Step 0（「main ブランチガード / 開始時ガード
 （ブランチ突合・未コミット差分確認）/ コメント投稿許可」の部分。issue コメントを読んで再開ポイントを
 決定する部分〈表を含む〉は各 SKILL.md 側にスキル固有の記述として残る）。
 
@@ -88,10 +88,8 @@ issue へのコメント投稿を許可して進めてよいですか？（は�
 
 ## Step 3 Plan 指示: origin/main 基準の段落
 
-参照元: `refactor-auto`・`bugfix-auto` の Step 3（計画立案・Plan エージェントへのプロンプト）。
-Plan エージェントに渡すプロンプトの一部としてサブエージェントへ渡る内容のため、呼び出し側
-（オーケストレーター）は `<扱った計画項目の列挙>` を自分の値に置き換えたうえで、以下の本文を
-**要約せずそのまま** Plan エージェント向けプロンプト内の貼り付けマーカーの位置に貼り付けること。
+参照元: `.claude/skills/refactor-auto/plan-format.md`・`.claude/skills/bugfix-auto/plan-format.md`（Step 3 の Plan エージェントが
+直接読む）。`<扱った計画項目の列挙>` の値は各 plan-format.md が指定する。
 
 ---
 
@@ -101,13 +99,8 @@ Plan エージェントに渡すプロンプトの一部としてサブエージ
 
 ## Step 3 Plan 指示: git grep 使用指示
 
-参照元: `refactor-auto`・`bugfix-auto` の Step 3（計画立案・Plan エージェントへのプロンプト）。
-Plan エージェントに渡すプロンプトの一部のため、呼び出し側は以下の本文を**要約せずそのまま**
-Plan エージェント向けプロンプト内の貼り付けマーカーの位置に貼り付けること（プレースホルダはない）。
-以下の本文自体には箇条書きの接頭辞「- 」やインデントを含めない。貼り付け先の体裁（箇条書きの
-入れ子か独立した段落か、インデント量）は各 SKILL.md 側がそれぞれ独自に定める（refactor-auto は
-項目3の入れ子の箇条書きとして5スペースインデント＋「- 」を付けて貼り付ける。bugfix-auto は
-独立した段落としてそのまま貼り付ける。付け方は各 SKILL.md の貼り付けマーカーの位置に従う）。
+参照元: `.claude/skills/refactor-auto/plan-format.md`・`.claude/skills/bugfix-auto/plan-format.md`（Step 3 の Plan エージェントが
+直接読む。プレースホルダはない）。
 
 ---
 

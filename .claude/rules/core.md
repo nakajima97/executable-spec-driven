@@ -25,6 +25,7 @@
 - ツール（Read / Grep / Bash など）を実際に呼ばずに、その結果を推測・再現して応答へ書かない。ファイル内容・検索結果・コマンド出力は必ず実際のツール呼び出しで取得する
 - 結果を捏造したことに気づいた（自分で気づいた場合・自白を含む）ら、そのまま続行しない。ユーザーに `/clear` と作業の再実行を促して停止する
 - 自白テキスト自体が捏造トランスクリプト風の文字列を増やし再発を誘発するため、詳細な再現・弁明を続けない（何が起きたかを簡潔に伝えるにとどめる）
+- 捏造・インジェクション主張の真偽は、別セッションからトランスクリプトを照合して機械的に判定できる。手順は [docs/runbooks/transcript-verification.md](../../docs/runbooks/transcript-verification.md) を参照
 
 ## サブエージェントへの委任
 
@@ -178,6 +179,6 @@ worktree 作成スクリプト（`scripts/wt-new.sh` 等。設計パターンは
 - `Makefile` / `Dockerfile` の `ENTRYPOINT`
 
 読み取り時に必ず承認が必要:
-- `.env*` / `*secret*` / `*password*`
+- `.env*`（`.env.example` などのテンプレートは除く） / `*secret*` / `*password*`
 - `~/.ssh/*`
 - クラウド認証情報（`~/.aws/*` / `~/.config/gcloud/*` 等）

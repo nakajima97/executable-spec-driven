@@ -23,8 +23,11 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 | `/dev-auto <issue番号>` | ステップ2〜4を自律実行（人間のタッチポイントは仕様合意1回のみ） |
 | `/refactor-auto <issue番号>` | リファクタ issue を探索 → 計画承認 → 実装 → レビュー修正ループで自律実行 |
 | `/bugfix-auto <issue番号>` | bug issue を再現・原因分析 → 計画承認 → 回帰テスト先行の修正 → レビュー修正ループで自律実行 |
-| `/auto-loop [--limit N] [issue番号...]` | 複数の refactoring / bug / skill-improvement issue を内側ワークフローに順次処理させる外側ループ（Herdr 上で実行） |
+| `/docs-auto <issue番号>` | documentation issue（ドキュメントの修正・追記・整合）を調査 → 計画承認 → 実装・自己照合 → PR 作成まで自律実行（自動マージの対象外） |
+| `/auto-loop [--limit N] [issue番号...]` | 複数の refactoring / bug / skill-improvement / documentation issue を内側ワークフローに順次処理させる外側ループ（Herdr 上で実行） |
 | `/auto-loop-parallel [--parallel N] [--limit N] [issue番号...]` | `/auto-loop` を issue ごとに並列実行するメタ指揮役 |
+| `/dev-auto-launch <issue番号>` | `/dev-auto` を始める前の定型作業（ブランチ名決定 → worktree 作成 → claude 起動 → `/dev-auto` 投入）を Herdr の別タブでまとめて行う |
+| `/ai-qa [<目的> [<対象>]]` | Playwright MCP でローカルのアプリを操作し、探索的テスト・複数アカウントのやり取り・モンキーテスト・使い勝手確認を行って報告（準備は `docs/workflow/ai-qa.md`） |
 | `/compliance-audit [観点...]` | 規約・ADR・仕様・セキュリティの逸脱を固定観点で調査し issue を起票 |
 | `/create-branch <issue番号>` | issue からブランチ命名規約に沿ったブランチを作成 |
 | `/create-pr` | PR テンプレートに沿って PR を作成 |
@@ -33,12 +36,13 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 
 #### 自律実行スキルを使う場合の前提
 
-- GitHub ラベル `refactoring` / `bug` / `skill-improvement` / `documentation` を用意する（`/auto-loop` を使う場合は `auto-loop:escalated` / `auto-loop:log` も）
+- GitHub ラベル `refactoring` / `bug` / `skill-improvement` / `documentation` を用意する（`/auto-loop` を使う場合は `auto-loop:escalated` / `auto-loop:held-before-start` / `auto-loop:log` も）
 - `docs/specs/technical-environment.md` の `## 実行コマンド`（テスト・ビルド・型チェック・フォーマット・Lint・CI 相当チェック）を埋める。エージェント・レビュアーはここからコマンドを取得する
 - エージェントが実行するテスト・ビルド等のコマンドを `.claude/settings.json` の `permissions.allow` に追加する（許可外の場合はレビュアーが静的確認にフォールバックする）
 - `/auto-loop` 系を使う場合:
   - Herdr（ターミナル多重化ツール）を導入し、Herdr 内で起動する。`herdr` / `git` / `gh` をサンドボックスの `excludedCommands` に含める必要がある（プロジェクトごとに判断して設定する）
   - worktree 作成・削除スクリプト（`scripts/wt-new.sh` / `scripts/wt-rm.sh`）を用意する。求める振る舞いは `.claude/skills/auto-loop/SKILL.md` の「worktree スクリプトの前提」を参照
+  - 自動マージを使う場合は、`.claude/skills/auto-loop/m2-check.mjs` の `AREAS` / `AUTH_GUARD` / `TESTS`（人間の確認が必須な領域）をプロジェクトの構成に合わせて埋める。`<…>` が残っている間は M2 を満たさない扱いになり、自動マージされない
   - 自動マージは `CLAUDE.md` で `/auto-loop` による自動マージを明示的に許可した場合のみ行われる。許可がなければ条件判定の記録にとどめ、マージは人間に引き渡す
 
 ### 安全装置（フック）
@@ -89,6 +93,12 @@ Claude Code向けの指示ファイル。以下を記述する:
 - プロジェクト固有のコーディング規約
 - やってはいけないこと（禁止事項）
 - Claude への作業上の注意事項
+
+自律実行スキルを使う場合は、次の規約も書いておくことを推奨する（実践プロジェクトで定着したもの）:
+- 環境固有の値（絶対パス・ユーザー名・ホスト名など）をファイルにもコマンド提示にも使わない。パスはプロジェクトルート起点の相対パスにする（判定基準: 他の開発者がクローンしただけで動くか・CI 環境で動くか）
+- PR の作成は人間の承認なしに行ってよい（PR を作成しただけでは既存のコードに影響が出ないため）
+- PR のマージは原則として人間の承認を得る。`/auto-loop` による自動マージを許可する場合は、ここで例外として明記する（`.claude/skills/auto-loop/auto-merge.md` の「自動マージの条件」をすべて満たした PR に限る）
+- 開発フェーズ（本番ユーザーがいない段階）であれば、その旨と「破壊的変更を含む最適な設計を選んでよい」ことを注記する（デプロイ時に削除する）
 
 #### `docs/architecture/overview.md`
 システム全体に関わる設計方針。以下を記述する:

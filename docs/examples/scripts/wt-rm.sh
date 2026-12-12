@@ -14,6 +14,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REGISTRY="${PROJECT_ROOT}/.worktree-registry"
 
+source "${SCRIPT_DIR}/lib/worktree-registry-lock.sh"
+
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <issue-num>" >&2
   exit 1
@@ -66,9 +68,11 @@ if ! git -C "${PROJECT_ROOT}" worktree remove "${WORKTREE_PATH}" 2>/dev/null; th
 fi
 
 echo "==> Updating registry..."
+acquire_registry_lock
 TMP_REGISTRY=$(mktemp)
-grep -vE "^${ISSUE_NUM} " "$REGISTRY" > "$TMP_REGISTRY"
+grep -vE "^${ISSUE_NUM} " "$REGISTRY" > "$TMP_REGISTRY" || true
 mv "$TMP_REGISTRY" "$REGISTRY"
+release_registry_lock
 
 echo ""
 echo "======================================================"
