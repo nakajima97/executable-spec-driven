@@ -22,6 +22,8 @@ REGISTRY="${PROJECT_ROOT}/.worktree-registry"
 WORKTREE_BASE="$(cd "${PROJECT_ROOT}/.." && pwd)/keiba-db-gen2-wt"
 MAIN_SOURCE="${PROJECT_ROOT}/source"
 
+source "${SCRIPT_DIR}/lib/worktree-registry-lock.sh"
+
 if [[ $# -ne 2 ]]; then
   echo "Usage: $0 <issue-num> <branch-name>" >&2
   exit 1
@@ -127,10 +129,12 @@ replace_or_append "STORYBOOK_PORT"       "${STORYBOOK_PORT}"       "${WT_SOURCE}
 replace_or_append "FORWARD_DB_PORT"      "${DB_PORT}"              "${WT_SOURCE}/.env"
 replace_or_append "DB_DATABASE"          "${DB_DATABASE}"          "${WT_SOURCE}/.env"
 
+acquire_registry_lock
 if [[ ! -f "$REGISTRY" ]]; then
   echo "# issue_num offset worktree_path" > "$REGISTRY"
 fi
 echo "${ISSUE_NUM} ${OFFSET} ${WORKTREE_PATH}" >> "$REGISTRY"
+release_registry_lock
 
 echo ""
 echo "======================================================"
