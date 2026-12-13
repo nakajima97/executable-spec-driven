@@ -1,0 +1,46 @@
+{
+  "specPatterns": [
+    "**/*.int.test.ts",
+    "**/*.e2e.ts",
+    "**/*.oracle.test.ts",
+    "**/*.stories.tsx",
+    "drizzle/",
+    "openapi.yaml",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
+  "baseRef": "origin/main",
+  "testNaming": {
+    "pattern": "**/*.test.ts",
+    "allowed": ["**/*.int.test.ts", "**/*.unit.test.ts", "**/*.oracle.test.ts"]
+  },
+  "forbiddenPatterns": [
+    {
+      "paths": ["**/*.ts", "**/*.tsx"],
+      "regex": "\\b(test|it|describe)\\.(skip|only|todo)\\b|\\b(xit|xtest|xdescribe)\\(",
+      "message": "テストを無効化しない。実装を直してテストを通す"
+    },
+    {
+      "paths": ["**/*.ts", "**/*.tsx"],
+      "regex": "@ts-(ignore|nocheck|expect-error)|eslint-disable",
+      "message": "型エラー・lint エラーを抑止しない。原因を直す"
+    }
+  ],
+  "checks": {
+    "typecheck": "npx tsc --noEmit",
+    "lint": "npx eslint .",
+    "build": "npm run build",
+    "test:unit": "npx vitest run --project unit",
+    "test:int": "npx vitest run --project int",
+    "test:oracle": "npx vitest run --project oracle",
+    "e2e:ui": "npx playwright test",
+    "e2e:auth": "npx playwright test --grep @auth",
+    "audit": "npm audit --audit-level=high"
+  },
+  "always": ["typecheck", "lint", "build", "test:unit", "test:int", "test:oracle"],
+  "riskRules": [
+    { "paths": ["src/components/", "src/pages/"], "require": ["e2e:ui"] },
+    { "paths": ["src/auth/"], "require": ["e2e:auth"] },
+    { "paths": ["package.json", "package-lock.json"], "require": ["audit"] }
+  ]
+}
