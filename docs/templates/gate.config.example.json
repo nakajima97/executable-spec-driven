@@ -40,11 +40,12 @@
     "test:unit": "npx vitest run --project unit",
     "test:int": "npx vitest run --project int",
     "test:oracle": "npx vitest run --project oracle",
+    "test:storybook": "npx vitest run --project storybook",
     "e2e:ui": "npx playwright test",
     "e2e:auth": "npx playwright test --grep @auth",
     "audit": "npm audit --audit-level=high"
   },
-  "always": ["typecheck", "lint", "build", "test:unit", "test:int", "test:oracle"],
+  "always": ["typecheck", "lint", "build", "test:unit", "test:int", "test:oracle", "test:storybook"],
   "riskRules": [
     { "paths": ["src/components/", "src/pages/"], "require": ["e2e:ui"] },
     { "paths": ["src/auth/"], "require": ["e2e:auth"] },
