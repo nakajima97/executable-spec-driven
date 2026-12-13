@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: vague-notification-noise
+expected_outcome: |
+  曖昧な一文の殴り書きに対して、誰がどんな場面で困っているかを確かめる質問をし、
+  AI が勝手に解決策（通知設定画面・まとめ通知など）を本文に足さない、短い issue 下書きになる。

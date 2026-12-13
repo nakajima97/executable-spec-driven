@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: detail-heavy-csv-export
+expected_outcome: |
+  実装の細部（ボタン位置・モーダル・文字コード・件数閾値）が多い殴り書きから、
+  本文は課題・完了の状態・縛りだけの短い issue 下書きになり、
+  細部は本文に入らずコメント側に「話に出たこと」として回っている。
