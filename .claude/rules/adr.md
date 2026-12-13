@@ -5,7 +5,7 @@ paths: ["docs/adr/**"]
 
 # ADR を書く・直すときのルール
 
-ADR を新規作成する・既存の ADR を直すときは、書く前に [docs/adr/README.md の「ADR の作成方針」](../../docs/adr/README.md#adr-の作成方針)と「[Status 運用ルール](../../docs/adr/README.md#status-運用ルール)」を読む（`docs/adr/README.md` が無いプロジェクトでは、ひな型の [docs/template/adr-readme.md](../../docs/template/adr-readme.md) をコピーして作る）。
+ADR を新規作成する・既存の ADR を直すときは、書く前に [docs/adr/README.md の「ADR の作成方針」](../../docs/adr/README.md#adr-の作成方針)と「[Status 運用ルール](../../docs/adr/README.md#status-運用ルール)」を読む（`docs/adr/README.md` が無いプロジェクトでは、ひな型の [docs/templates/adr-readme.md](../../docs/templates/adr-readme.md) をコピーして作る）。
 
 ## チェックリスト
 
@@ -13,7 +13,6 @@ ADR を新規作成する・既存の ADR を直すときは、書く前に [doc
 - [ ] [1 本の ADR に記録する決定](../../docs/adr/README.md#1-本の-adr-に記録する決定)が 1 つか。独立に覆りうる別の決定が混ざっていないか
 - [ ] 数値・パラメータ・ディレクトリ構成・ファイルパス・管理対象の一覧・設定値・コマンドなど、[記録先の分担](../../docs/adr/README.md#記録先の分担adr-に書かないもの)で他ドキュメントに書くものを転記していないか（リンクで参照する）
 - [ ] 公開後（main にマージ済み）の ADR の `Context` / `Decision` / `Consequences` を編集していないか（[不変性ルール](../../docs/adr/README.md#不変性ルール)。許される例外だけか）。決定を変えるなら新しい ADR を作り、旧 ADR を Superseded にしたか（[決定の一部を変える場合](../../docs/adr/README.md#決定の一部を変える場合)）
-- [ ] テンプレート（`docs/template/adr-template.md`）から作った場合、冒頭の「作成前に読む」引用ブロックを削除したか
 - [ ] `## Status` 行と[一覧](../../docs/adr/README.md#一覧)テーブルの Status 列が同じ文字列か。注記は[Status の注記](../../docs/adr/README.md#status-の注記)で許されたものだけか
 
 ## 照合手順

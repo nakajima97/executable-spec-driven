@@ -4,9 +4,6 @@ set -euo pipefail
 # ============================================================================
 # 【参考実装】git worktree + Docker ポート自動割り当てスクリプト
 #
-# 本ファイルはテンプレリポジトリ executable-spec-driven の docs/examples/ 配下
-# にある参考実装です。Laravel + Sail + MySQL + Vite + Storybook 構成の
-# プロジェクト（keiba-db-gen2）で実際に使われていたものをそのまま掲載しています。
 # このまま動かせるものではなく、各プロジェクトのフレームワーク・依存関係に合わせて
 # 書き換えて使ってください。書き換え対象の目安:
 #   - PROJECT_ROOT / WORKTREE_BASE / MAIN_SOURCE の場所構成
