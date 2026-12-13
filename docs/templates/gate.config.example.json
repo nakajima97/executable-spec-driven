@@ -5,14 +5,21 @@
     "**/*.oracle.test.ts",
     "**/*.stories.tsx",
     "drizzle/",
+    "docs/er-diagram.md",
     "openapi.yaml",
     "vitest.config.ts",
     "playwright.config.ts"
   ],
   "baseRef": "origin/main",
   "testNaming": {
-    "pattern": "**/*.test.ts",
-    "allowed": ["**/*.int.test.ts", "**/*.unit.test.ts", "**/*.oracle.test.ts"]
+    "patterns": ["**/*.test.ts", "**/*.test.tsx"],
+    "allowed": [
+      "**/*.int.test.ts",
+      "**/*.int.test.tsx",
+      "**/*.unit.test.ts",
+      "**/*.unit.test.tsx",
+      "**/*.oracle.test.ts"
+    ]
   },
   "forbiddenPatterns": [
     {

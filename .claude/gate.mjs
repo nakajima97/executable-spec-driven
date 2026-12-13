@@ -55,10 +55,8 @@ export function parseConfig(raw) {
 
   let testNaming = null;
   if (config.testNaming !== undefined) {
-    assertKeys(config.testNaming, ["pattern", "allowed"], "testNaming");
-    if (typeof config.testNaming.pattern !== "string" || config.testNaming.pattern.length === 0) {
-      throw new GateError("testNaming.pattern は空でない文字列にする");
-    }
+    assertKeys(config.testNaming, ["patterns", "allowed"], "testNaming");
+    assertStringArray(config.testNaming.patterns, "testNaming.patterns", { nonEmpty: true });
     assertStringArray(config.testNaming.allowed, "testNaming.allowed", { nonEmpty: true });
     testNaming = config.testNaming;
   }
@@ -168,7 +166,7 @@ function checkSpec(cwd, specBase) {
 function checkTestNaming(cwd, base, testNaming) {
   const title = "テストの命名";
   if (testNaming === null) return { title, ok: true, lines: ["testNaming が未設定のため対象外"] };
-  const candidates = changedFiles(cwd, base, [testNaming.pattern]);
+  const candidates = changedFiles(cwd, base, testNaming.patterns);
   const allowed = new Set(changedFiles(cwd, base, testNaming.allowed));
   const bad = candidates.filter((f) => !allowed.has(f) && fileExists(cwd, f));
   if (bad.length === 0) return { title, ok: true, lines: [] };

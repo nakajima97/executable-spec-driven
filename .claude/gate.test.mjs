@@ -23,7 +23,7 @@ function sh(cwd, cmd, args) {
 const BASE_CONFIG = {
   specPatterns: ["**/*.int.test.ts", "drizzle/", "openapi.yaml"],
   baseRef: "main",
-  testNaming: { pattern: "**/*.test.ts", allowed: ["**/*.int.test.ts", "**/*.unit.test.ts"] },
+  testNaming: { patterns: ["**/*.test.ts", "**/*.test.tsx"], allowed: ["**/*.int.test.ts", "**/*.unit.test.ts", "**/*.int.test.tsx", "**/*.unit.test.tsx"] },
   forbiddenPatterns: [{ paths: ["**/*.ts"], regex: "\\b(test|it|describe)\\.(skip|only)\\b", message: "テストを無効化しない" }],
   checks: { ok: "true" },
   always: ["ok"],
@@ -142,6 +142,16 @@ describe("テストの命名", () => {
     assert.match(out, /## テストの命名: 不合格/);
     assert.match(out, /- src\/sneaky\.test\.ts/);
   });
+
+  test("patterns のどれかに当たれば対象にする", () => {
+    const dir = setupRepo();
+    write(dir, "src/Sneaky.test.tsx", "test('x', () => {});\n");
+    write(dir, "src/Ok.unit.test.tsx", "test('y', () => {});\n");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- src\/Sneaky\.test\.tsx/);
+    assert.doesNotMatch(out, /Ok\.unit\.test\.tsx/);
+  });
 });
 
 describe("禁止パターン", () => {
@@ -217,6 +227,10 @@ describe("設定の検証", () => {
   test("checks にない名前を always・riskRules で使うと誤り", () => {
     assert.throws(parse({ always: ["missing"] }), /missing/);
     assert.throws(parse({ riskRules: [{ paths: ["a/"], require: ["missing"] }] }), /missing/);
+  });
+
+  test("testNaming.patterns が配列でなければ誤り", () => {
+    assert.throws(parse({ testNaming: { patterns: "**/*.test.ts", allowed: ["**/*.unit.test.ts"] } }), /testNaming\.patterns/);
   });
 
   test("正規表現として読めない regex は誤り", () => {
