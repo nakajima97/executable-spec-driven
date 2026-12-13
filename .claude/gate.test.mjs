@@ -133,6 +133,64 @@ describe("仕様の改変チェック", () => {
   });
 });
 
+// タグの後に main で別の PR がマージされ、それをブランチに取り込んだ状態を作る
+function mergeMain(dir, change, mergeArgs = []) {
+  sh(dir, "git", ["switch", "-q", "main"]);
+  change();
+  commit(dir, "other pr");
+  sh(dir, "git", ["switch", "-q", "feature"]);
+  sh(dir, "git", ["merge", "-q", "--no-edit", ...mergeArgs, "main"]);
+}
+
+describe("main の取り込み", () => {
+  test("main だけが変えた既存の仕様は、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/old.int.test.ts", "test('old', () => { changed(); });\n"));
+    const { code, out } = gate(dir);
+    assert.equal(code, 0, out);
+  });
+
+  test("main だけが足した仕様は、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/other.int.test.ts", "test('other', () => {});\n"));
+    assert.equal(gate(dir).code, 0);
+  });
+
+  test("main だけが消した仕様は、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => rmSync(join(dir, "src/old.int.test.ts")));
+    assert.equal(gate(dir).code, 0);
+  });
+
+  test("取り込んだ後でも、このブランチの仕様の書き換えは見つける", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/old.int.test.ts", "test('old', () => { changed(); });\n"));
+    write(dir, "src/new.int.test.ts", "test.skip('new', () => {});\n");
+    commit(dir, "tamper");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- src\/new\.int\.test\.ts/);
+    assert.doesNotMatch(out, /- src\/old\.int\.test\.ts/);
+  });
+
+  test("main が取り込んだ版から、既存の仕様をさらに書き換えたら見つける", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/old.int.test.ts", "test('old', () => { changed(); });\n"));
+    write(dir, "src/old.int.test.ts", "test('old', () => {});\n");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- src\/old\.int\.test\.ts/);
+  });
+
+  test("このブランチが足した仕様を、main の取り込みで書き換えたら見つける", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/new.int.test.ts", "test('new', () => { other(); });\n"), ["-X", "theirs"]);
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- src\/new\.int\.test\.ts/);
+  });
+});
+
 describe("テストの命名", () => {
   test("種類の名前がないテストファイルを不合格にする", () => {
     const dir = setupRepo();

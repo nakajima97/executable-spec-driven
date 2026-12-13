@@ -148,8 +148,37 @@ function addedLines(cwd, base, patterns) {
   return result;
 }
 
+// ファイルがない版は null
+function blobAt(cwd, commit, file) {
+  const r = spawnSync("git", ["-C", cwd, "rev-parse", "--verify", "--quiet", `${commit}:${file}`], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+function blobInWorkTree(cwd, file) {
+  if (!fileExists(cwd, file)) return null;
+  return git(cwd, ["hash-object", "--", file]).trim();
+}
+
+// 仕様のファイルのあるべき版: このブランチがタグまでに変えたファイル（T と F が違う）はタグの版、
+// 変えていないファイルは取り込んだ main の版（M）。main の取り込みで入った変更を改変として扱わず、
+// main の変更を元に戻す書き換えは改変として見つけるため。main を取り込む前は M = F なので、タグとの比較と同じになる
+function tamperedSpecFiles(cwd, { tag, fork, mergedMain, patterns }) {
+  const fromMain = splitNul(git(cwd, ["diff", "--name-only", "-z", "--no-renames", fork, mergedMain, "--", ...patterns.map(toPathspec)]));
+  const candidates = [...new Set([...changedFiles(cwd, tag, patterns), ...fromMain])].sort();
+  return candidates.filter((f) => {
+    const t = blobAt(cwd, tag, f);
+    const expected = t === blobAt(cwd, fork, f) ? blobAt(cwd, mergedMain, f) : t;
+    return blobInWorkTree(cwd, f) !== expected;
+  });
+}
+
 function checkSpec(cwd, specBase) {
-  const touched = changedFiles(cwd, specBase.commit, specBase.patterns);
+  const touched = tamperedSpecFiles(cwd, {
+    tag: specBase.commit,
+    fork: specBase.fork,
+    mergedMain: specBase.mergedMain,
+    patterns: specBase.patterns,
+  });
   if (touched.length === 0) return { title: "仕様の改変チェック", ok: true, lines: [`基準: ${specBase.label}`] };
   return {
     title: "仕様の改変チェック",
@@ -158,7 +187,7 @@ function checkSpec(cwd, specBase) {
       `基準: ${specBase.label}`,
       "仕様（specPatterns）のファイルが、基準より後に変更されている:",
       ...touched.map((f) => `- ${f}`),
-      `直し方: 変更を元に戻す（\`git checkout ${specBase.ref} -- <ファイル>\`。基準になかったファイルは削除する）。仕様を変える必要があるなら、実装を止めてステップ 2 に戻る`,
+      `直し方: 変更を元に戻す（このブランチが仕様として足した・変えたファイルは \`git checkout ${specBase.ref} -- <ファイル>\`、それ以外は取り込んだ main の版 \`git checkout ${specBase.mergedMain.slice(0, 7)} -- <ファイル>\`。どちらにもないファイルは削除する）。仕様を変える必要があるなら、実装を止めてステップ 2 に戻る`,
     ],
   };
 }
@@ -252,10 +281,19 @@ export function runGate({ cwd, config, specRef }) {
     specRef,
     "仕様が確定していない（ステップ 3 の承認でタグが打たれる）か、--spec-base の指定が誤っている",
   );
-  const baseCommit = git(cwd, ["merge-base", resolveCommit(cwd, config.baseRef, "baseRef を確かめる（事前に git fetch が必要なことがある）"), "HEAD"]).trim();
+  const baseRefCommit = resolveCommit(cwd, config.baseRef, "baseRef を確かめる（事前に git fetch が必要なことがある）");
+  const baseCommit = git(cwd, ["merge-base", baseRefCommit, "HEAD"]).trim();
+  const forkCommit = git(cwd, ["merge-base", specCommit, baseRefCommit]).trim();
 
   const staticResults = [
-    checkSpec(cwd, { ref: specRef, commit: specCommit, label: `${specRef}（${specCommit.slice(0, 7)}）`, patterns: config.specPatterns }),
+    checkSpec(cwd, {
+      ref: specRef,
+      commit: specCommit,
+      fork: forkCommit,
+      mergedMain: baseCommit,
+      label: `${specRef}（${specCommit.slice(0, 7)}）`,
+      patterns: config.specPatterns,
+    }),
     checkTestNaming(cwd, baseCommit, config.testNaming),
     checkForbidden(cwd, baseCommit, config.forbidden),
   ];
