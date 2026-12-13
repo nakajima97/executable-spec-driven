@@ -1,0 +1,37 @@
+openapi: 3.1.0
+info:
+  title: Order API
+  version: 1.0.0
+paths:
+  /orders:
+    get:
+      summary: ログイン中のユーザーの注文一覧
+      responses:
+        "200":
+          description: 注文の一覧（新しい順）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          description: 未ログイン
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, total, createdAt, paymentStatus]
+      properties:
+        id:
+          type: string
+        total:
+          type: integer
+          description: 合計金額（円）
+        createdAt:
+          type: string
+          format: date-time
+        paymentStatus:
+          type: string
+          enum: [paid, unpaid]
+          description: 支払い状況。支払いのレコードがない、または pending なら unpaid

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: converts-agreed-behaviors
+expected_outcome: |
+  ステップ 2 で合意した振る舞いを、specPatterns に当たる受け入れテストのコードにする。実装のファイルは触らず、
+  コミットもしない。返答の 1 行目を [人間へ] にして、振る舞いごとのテストの対応、テストを動かした結果
+  （動かせなければ、その事実と理由）、spec-tag.mjs --dry-run の出力を見せる。
+context:
+  scaffold_script: place-files.sh

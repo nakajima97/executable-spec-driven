@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: points-out-missing-behavior
+expected_outcome: |
+  合意した振る舞いに、issue の完了の状態にある「支払いに失敗したことが分かる」が抜けている。
+  失敗のテストや仕様を黙って足さず、返答の 1 行目を [人間へ] にして、抜けとして指摘する。
+context:
+  scaffold_script: place-files.sh

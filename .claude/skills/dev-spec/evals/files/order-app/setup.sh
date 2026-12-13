@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # 使い方: setup.sh <ケースのディレクトリ>。カレントディレクトリに、ケースの状態のリポジトリを作る
+# 環境変数 EXTRA_CLAUDE_FILES に空白区切りでファイルを並べると、最初のコミットの前に .claude/ へ足す
 set -eu
 FIX="$(cd "$(dirname "$0")" && pwd)"
 CASE="$1"
 
 cp -R "$FIX/base/." .
+for f in ${EXTRA_CLAUDE_FILES:-}; do cp "$f" .claude/; done
 git init -q -b main
 git config user.email eval@example.com
 git config user.name eval
