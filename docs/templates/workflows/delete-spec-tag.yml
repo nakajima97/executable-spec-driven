@@ -1,0 +1,37 @@
+# 導入するときは .github/workflows/delete-spec-tag.yml に置く。
+# spec/* をルールセットで保護している場合は、GitHub Actions を削除の例外（bypass）に入れる。入れないと削除が拒否される
+name: 仕様のタグを消す
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete-spec-tag:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: マージした PR の issue の spec タグを消す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          # ブランチ名は <issue番号>- で始まる（dev がそれ以外のブランチでは動かない）
+          if [[ ! "$HEAD_REF" =~ ^([0-9]+)- ]]; then
+            echo "issue 番号で始まるブランチではないので、消すタグはない: $HEAD_REF"
+            exit 0
+          fi
+          tag="spec/#${BASH_REMATCH[1]}"
+          # REST API の URL では # を %23 にする
+          if gh api --method DELETE "repos/$REPO/git/refs/tags/spec/%23${BASH_REMATCH[1]}" --silent 2>err.txt; then
+            echo "消した: $tag"
+          elif grep -q "Reference does not exist" err.txt; then
+            echo "タグがないので何もしない: $tag"
+          else
+            cat err.txt
+            exit 1
+          fi
