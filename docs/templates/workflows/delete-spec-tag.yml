@@ -20,9 +20,9 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           REPO: ${{ github.repository }}
         run: |
-          # ブランチ名は <issue番号>- で始まる（dev がそれ以外のブランチでは動かない）
-          if [[ ! "$HEAD_REF" =~ ^([0-9]+)- ]]; then
-            echo "issue 番号で始まるブランチではないので、消すタグはない: $HEAD_REF"
+          # ブランチ名は feature/<issue番号>- で始まる（dev がそれ以外のブランチでは動かない）
+          if [[ ! "$HEAD_REF" =~ ^feature/([0-9]+)- ]]; then
+            echo "feature/<issue番号>- で始まるブランチではないので、消すタグはない: $HEAD_REF"
             exit 0
           fi
           tag="spec/#${BASH_REMATCH[1]}"
