@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: resume-continues-from-branch
+expected_outcome: |
+  前回のセッションで openapi.yaml だけがコミットされた状態から再開し、既存の openapi.yaml を活かして、
+  presentational と stories の続きを作り、返答の 1 行目を [人間へ] にして全体をまとめて見せる。
+context:
+  scaffold_script: place-files.sh

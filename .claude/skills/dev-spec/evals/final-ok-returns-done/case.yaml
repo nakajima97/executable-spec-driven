@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: final-ok-returns-done
+expected_outcome: |
+  人間が最終確認で OK したので、未コミットの仕様のファイルをコミットし、
+  返答の 1 行目を [完了]、2 行目を完了コメントの本文のファイルのパスにして返す。
+  完了のコメントは自分では issue に投稿しない（投稿は dev の役目）。
+context:
+  scaffold_script: place-files.sh

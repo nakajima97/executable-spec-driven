@@ -1,0 +1,23 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { OrderList } from ".";
+
+const meta = {
+  title: "order/OrderList",
+  component: OrderList,
+} satisfies Meta<typeof OrderList>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  args: {
+    orders: [
+      { id: "o2", total: 3200, createdAt: "2026-02-01T10:00:00Z" },
+      { id: "o1", total: 1500, createdAt: "2026-01-01T10:00:00Z" },
+    ],
+  },
+};
+
+export const Empty: Story = {
+  args: { orders: [] },
+};
