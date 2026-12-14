@@ -21,6 +21,8 @@ disable-model-invocation: true
 
 調べたコミット（`git rev-parse HEAD`）を控える。issue に書く。
 
+作業用のディレクトリを `mktemp -d "$TMPDIR/find-refactoring-XXXXXX"` で作り、以下 `<作業>` とする。決まった名前のディレクトリを使うと、別の worktree で同時に実行したときに、互いのファイルを上書きするため。
+
 ## 1. 規約を読む
 
 `docs/coding-standards/` の規約のファイルをすべて読み、規約の見出しを「`<ファイルのパス>#<見出し>`」の形で一覧にする。issue はこの形で規約を指す。
@@ -43,7 +45,7 @@ node .claude/skills/find-refactoring/scripts/list-targets.mjs [<glob> ...]
 
 - 1 人あたり合計 3,000 行程度になるように分ける。1 つのファイルは分けない。同じディレクトリのファイルはなるべく同じ人に渡す（周りのコードを踏まえて判断できるように）
 - `general-purpose` のサブエージェントを、まとめて並列に起動する。最初のメッセージには、[references/scan.md](references/scan.md) のパス（読んで従うように伝える）・規約のファイルのパスの一覧・担当するファイルのパスと行数の一覧だけを書く。規約の中身や、違反の見当をこちらから書き足さない（判断を誘導しないため）
-- 返ってきた結果を、担当ごとに `$TMPDIR/find-refactoring/<番号>.json` に保存する
+- 返ってきた結果を、担当ごとに `<作業>/scan-<番号>.json` に保存する
 
 全員が返ったら、一覧のすべてのファイルが、いずれかの結果の `read` に一覧と同じ行数で入っているかを確かめる。足りないファイルがあれば、そのファイルだけを新しいサブエージェントに読ませる。2 回やり直しても読めないファイルは、最後の報告に「読めなかったファイル」として書く。
 
@@ -58,7 +60,7 @@ node .claude/skills/find-refactoring/scripts/list-targets.mjs [<glob> ...]
 ```bash
 # checks の coverage:int のコマンドを、そのまま実行する
 <coverage:int のコマンド>
-node .claude/skills/find-refactoring/scripts/covered.mjs --violations "$TMPDIR/find-refactoring/violations.json"
+node .claude/skills/find-refactoring/scripts/covered.mjs --violations "<作業>/violations.json"
 ```
 
 `--violations` には `[{ "id", "path", "start", "end" }]` の JSON を渡す。`status` が `covered` のものだけを起票の候補にし、ほかは「見送り」にする。`uncovered`（通っていない行がある）・`no-data`（実行される行がない。型の宣言だけ、など）・`not-in-report`（カバレッジにファイルがない）は、どれも振る舞いが結合テストで固定されているとは言えないため。カバレッジのコマンドが失敗したら、出力を見せて止まる。
@@ -91,7 +93,7 @@ gh issue list --state open --label refactor --limit 500 --json number,title,body
 - テンプレートの HTML コメント（`<!-- -->`）は消す
 
 ```bash
-gh issue create --title "<タイトル>" --label refactor --body-file "$TMPDIR/find-refactoring/issue-<番号>.md"
+gh issue create --title "<タイトル>" --label refactor --body-file "<作業>/issue-<番号>.md"
 ```
 
 ## 8. 報告する

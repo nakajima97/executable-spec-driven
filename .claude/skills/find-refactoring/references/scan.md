@@ -13,7 +13,7 @@
 
 - 規約に書かれていることだけを基準にする。規約にない好み（「こう書いた方が読みやすい」）は違反にしない
 - 規約の例外だと、その箇所のコメントに書かれていれば違反にしない
-- 違反ごとに、直すのに仕様のファイルを足す・変える必要があるかを判断し、`needsSpecChange` に書く。仕様のファイルは `.claude/gate.config.json` の `specPatterns` に当たるもの（受け入れテスト・stories・presentational のコンポーネント・API 契約など）。例えば、共通の presentational コンポーネントを切り出さないと直せない違反は `true`
+- 違反ごとに、直すのに仕様のファイルを足す・変える必要があるかを判断し、`needsSpecChange` に書く。仕様のファイルは `.claude/gate.config.json` の `specPatterns` に当たるもの（受け入れテスト・stories・presentational のコンポーネント・API 契約など）。例えば、共通の presentational コンポーネントを切り出さないと直せない違反は `true`。結合テストが参照している名前（export された関数など）を変えないと直せない違反も `true`。名前を変えると、それを import しているテストも変わるため
 - 違反の範囲（`start`〜`end`）は、規約に反している行を含む最小の範囲にする。関数全体が違反なら関数全体
 
 ## 返す

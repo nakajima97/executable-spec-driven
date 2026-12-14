@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 使い方: node .claude/skills/find-refactoring/scripts/covered.mjs --violations <json> [--lcov <path>]
-// <json> は [{ "id": "...", "path": "<リポジトリからの相対パス>", "start": <行>, "end": <行> }]
+// <json> は [{ "id": <文字列か整数>, "path": "<リポジトリからの相対パス>", "start": <行>, "end": <行> }]
 // 出力: JSON [{ id, path, start, end, status, uncoveredLines }]
 //   status: covered = 範囲の実行される行がすべて通っている / uncovered = 通っていない行がある
 //           no-data = 範囲に実行される行がない（型の宣言だけ、など） / not-in-report = カバレッジにファイルがない
@@ -76,8 +76,8 @@ function parseViolations(raw) {
   if (!Array.isArray(list)) throw new CoverageError("違反の一覧は配列にする");
   list.forEach((v, i) => {
     const ok =
-      v && typeof v.id === "string" && typeof v.path === "string" && Number.isInteger(v.start) && Number.isInteger(v.end) && v.start >= 1 && v.end >= v.start;
-    if (!ok) throw new CoverageError(`違反の一覧の ${i} 番目は { id, path, start, end }（1 <= start <= end）にする`);
+      v && (typeof v.id === "string" || Number.isInteger(v.id)) && typeof v.path === "string" && Number.isInteger(v.start) && Number.isInteger(v.end) && v.start >= 1 && v.end >= v.start;
+    if (!ok) throw new CoverageError(`違反の一覧の ${i} 番目は { id（文字列か整数）, path, start, end }（1 <= start <= end）にする`);
   });
   return list;
 }

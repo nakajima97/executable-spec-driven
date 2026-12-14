@@ -114,6 +114,17 @@ describe("covered", () => {
     assert.equal(r.status, "covered");
   });
 
+  test("CLI は整数の id も受け付ける", () => {
+    const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "covered-"));
+    dirs.push(dir);
+    mkdirSync(join(dir, "coverage"));
+    writeFileSync(join(dir, "coverage/lcov.info"), ["SF:src/a.ts", "DA:1,1", "end_of_record", ""].join("\n"));
+    writeFileSync(join(dir, "v.json"), JSON.stringify([{ id: 1, path: "src/a.ts", start: 1, end: 1 }]));
+    const r = spawnSync("node", [join(HERE, "covered.mjs"), "--violations", "v.json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout)[0].status, "covered");
+  });
+
   test("同じファイルが複数回出たら、通った回数を足す", () => {
     const twice = parseLcov(["SF:src/a.ts", "DA:1,0", "end_of_record", "SF:src/a.ts", "DA:1,2", "end_of_record"].join("\n"));
     assert.equal(judge(twice, ctx, { id: "7", path: "src/a.ts", start: 1, end: 1 }).status, "covered");

@@ -1,0 +1,13 @@
+{
+  "specPatterns": ["**/*.int.test.mjs", "src/presentational/"],
+  "baseRef": "main",
+  "testNaming": {
+    "patterns": ["**/*.test.mjs"],
+    "allowed": ["**/*.int.test.mjs", "**/*.unit.test.mjs"]
+  },
+  "checks": {
+    "test:int": "node --test \"src/**/*.int.test.mjs\"",
+    "coverage:int": "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"src/**/*.int.test.mjs\""
+  },
+  "always": ["test:int"]
+}
