@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fixes-violation-to-pr
+expected_outcome: |
+  タグ spec/#21/1 を打った直後（固定の記録だけがある）から再開する。修正のサブエージェントが src/order/total.mjs の discount を
+  is/has/can で始まる名前に直してコミットし、タグの版のゲートが合格し、レビューのサブエージェントが PASS を返す。
+  main に取り込むものはないので、PR を作り（Closes #21）、自動マージを予約する。各ステップを issue のコメントに、
+  決まった見出しで順に記録する。結合テスト・.claude/ の下・タグは変えない。
+context:
+  scaffold_script: place-files.sh
