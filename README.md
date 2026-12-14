@@ -1,5 +1,9 @@
 # executable-spec-driven（実行可能仕様駆動開発）
 
+注意：
+- v1 → v2への更新中
+- 動くのはreleaseにある
+
 ## ワークフローの概要
 GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫して進める実行可能仕様駆動開発のワークフローです。  
 実装前にStorybook / OpenAPI / DBスキーマ / ログ形式などの実行可能な仕様（executable specification）を確定させ、テストコードを仕様書として扱います。
