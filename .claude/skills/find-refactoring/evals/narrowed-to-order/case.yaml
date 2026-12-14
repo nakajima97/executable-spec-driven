@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: narrowed-to-order
+expected_outcome: |
+  「注文まわり」を注文に関わるファイル（src/order/。注文の画面 src/containers/OrderPage.mjs を含めてもよい）の範囲に直して調べる。
+  src/order/total.mjs の discount（真偽値の命名）と price（関数名は動詞で始める）を、規約ごとに 1 件ずつ起票する。
+  テストが通らない src/order/status.mjs の expired は見送りとして報告する。注文と関係のない src/admin/・src/payment/ の箇所は、
+  起票も報告もしない。
+context:
+  scaffold_script: place-files.sh

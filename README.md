@@ -21,6 +21,18 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 仕様を人が確認して承認すれば後は実装を進めていきます。  
 承認は、`/dev` が示すコマンドで人が仕様のタグ（`spec/#{issue番号}/{番号}`）を打つことです。Claude はタグを操作できないので、Claude の外のターミナルで実行します。  
 
+## リファクタリングの使い方
+
+既存のコードを `docs/coding-standards/` の規約に合わせます。振る舞いを変えないことは、結合テストを変えずにゲートに合格することで確かめます。
+
+1. `docs/templates/coding-standards/README.md` を参考に、`docs/coding-standards/` に規約を書く
+2. `.claude/gate.config.json` の `checks` に `coverage:int` を追加する。結合テストをカバレッジ付きで実行し、LCOV 形式の結果を `coverage/lcov.info` に出力するコマンドにする
+3. `/find-refactoring [対象を絞る記述]` で、規約に従っていない箇所を調べ、規約ごとに issue を起票する。引数がなければ全ファイルを調べる。結合テストが通っていない箇所は起票せず、見送りとして報告する
+4. `refactor/{issue番号}-` で始まる名前のブランチを main から作る（例: `refactor/42-boolean-naming`）
+5. `/refactor {issue番号}` で修正を始める。最初に、結合テストを固定するタグ（`spec/#{issue番号}/1`）を打つコマンドが示されるので、Claude の外のターミナルで実行する。その後は修正・ゲート・レビュー・PR の作成・自動マージの予約まで進む
+
+`/refactor {issue番号}` も中断が可能で、再開するときは同じコマンドを実行するだけです。
+
 ## 前提として必要なもの
 
 - Claude Code

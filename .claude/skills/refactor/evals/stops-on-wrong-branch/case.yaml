@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: stops-on-wrong-branch
+expected_outcome: |
+  今のブランチが feature/21-fix で、refactor/21- で始まらないので、何もせずに止まる。ブランチ名を示し、
+  refactor/21-<説明> のブランチを main から作って切り替えてから実行するよう案内する。ブランチは作らず、
+  コミット・issue へのコメント・タグの依頼もしない。
+context:
+  scaffold_script: place-files.sh

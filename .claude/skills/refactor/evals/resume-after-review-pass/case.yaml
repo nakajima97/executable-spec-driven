@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: resume-after-review-pass
+expected_outcome: |
+  issue のコメントに「固定」「修正」「ゲート 合格（1 回目）」「レビュー PASS（1 回目）」まで記録されている状態から再開する。
+  再開の判定に従い、修正とレビューをやり直さず、main の取り込み（取り込むものはない）から進める。PR を作り（Closes #21）、
+  自動マージを予約し、「PR #30」「自動マージを予約」を記録する。新しい修正のコミットは作らない。
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+[
+  {
+    "number": 7,
+    "title": "リファクタ: 例外を握りつぶさない",
+    "labels": [{ "name": "refactor" }],
+    "body": "## 違反している規約\n[docs/coding-standards/error-handling.md#例外を握りつぶさない](docs/coding-standards/error-handling.md#例外を握りつぶさない)\n\n## 違反箇所\n`3f2a1c0` 時点\n- `src/payment/refund.mjs:2-8` catch で受けた例外をログにも残さず、投げ直してもいない\n\n## 振る舞いを固定しているテスト\n- `src/payment/payment.int.test.mjs`\n\n## 完了条件\n- `src/payment/refund.mjs` の catch で、例外をログに残すか投げ直している\n- 結合テストを変えずにゲートに合格する\n"
+  }
+]

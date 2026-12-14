@@ -1,0 +1,12 @@
+{
+  "specPatterns": ["**/*.int.test.mjs", "src/presentational/"],
+  "baseRef": "main",
+  "testNaming": {
+    "patterns": ["**/*.test.mjs"],
+    "allowed": ["**/*.int.test.mjs", "**/*.unit.test.mjs"]
+  },
+  "checks": {
+    "test:int": "node --test \"src/**/*.int.test.mjs\""
+  },
+  "always": ["test:int"]
+}

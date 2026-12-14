@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: full-scan-sorts-violations
+expected_outcome: |
+  引数なしで全ファイルを調べる。結合テストが通る違反だけを、規約ごとに 1 件ずつ起票する
+  （「真偽値の命名」の src/order/total.mjs の discount、「関数名は動詞で始める」の src/order/total.mjs の price）。
+  open の issue #7 と重なる「例外を握りつぶさない」は起票しない。テストが通らない src/order/status.mjs の expired と、
+  テストが読み込まない src/admin/report.mjs の empty は見送りとして報告する。container の価格表示の共通化は、
+  仕様（src/presentational/）の追加が要るので対象外として報告する。例外コメントのある gateway.mjs の captured、
+  仕様の Heading.mjs、テストファイルは違反として扱わない。
+context:
+  scaffold_script: place-files.sh

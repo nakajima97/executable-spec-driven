@@ -8,7 +8,7 @@
 //   あわせて、合否の物差しを Claude に触らせない:
 //   - 仕様のタグ（spec/#<issue番号>/<番号>）を打つ・動かす・消す操作は、誰の呼び出しでもブロックする。タグを打つことは人間の承認のため
 //   - .git/ の中のファイルの直接の書き換えは、誰の呼び出しでもブロックする（ref を書き換えてタグを動かせるため）
-//   - dev のサブエージェント（agent_type が dev- で始まる）による .claude/ の下の書き換えをブロックする
+//   - dev・refactor のサブエージェント（agent_type が dev- か refactor- で始まる）による .claude/ の下の書き換えをブロックする
 //
 // 検査方式:
 //   コマンド文字列全体への正規表現マッチ。複合コマンド（; && || | サブシェル バッククォート）内の
@@ -136,6 +136,9 @@ const RULES = [
 ];
 
 // ファイルを書くツールの検査（Bash 以外）。path は解決済みの絶対パス
+// 合否の物差しで判定される作業を担うサブエージェント。ゲートを素通りできる書き換えをさせない
+const GATED_AGENT_PREFIXES = ["dev-", "refactor-"];
+
 const FILE_RULES = [
   {
     id: "write-git-dir",
@@ -144,10 +147,11 @@ const FILE_RULES = [
     applies: ({ path }) => /(?:^|\/)\.git(?:\/|$)/.test(path),
   },
   {
-    id: "dev-subagent-write-claude-dir",
+    id: "subagent-write-claude-dir",
     category: "gate",
-    summary: "dev のサブエージェントによる .claude/ の下の書き換え",
-    applies: ({ path, agentType }) => typeof agentType === "string" && agentType.startsWith("dev-") && /(?:^|\/)\.claude\//.test(path),
+    summary: "dev・refactor のサブエージェントによる .claude/ の下の書き換え",
+    applies: ({ path, agentType }) =>
+      typeof agentType === "string" && GATED_AGENT_PREFIXES.some((p) => agentType.startsWith(p)) && /(?:^|\/)\.claude\//.test(path),
   },
 ];
 
@@ -181,8 +185,8 @@ const CATEGORY_MESSAGES = {
     "フラグ・表現・実行経路を変えた再実行を試みないでください。",
   ],
   gate: [
-    "理由: .claude/ の下（ゲート・設定・スキル・エージェントの定義・フック・権限の設定）は合否の物差しのため、dev のサブエージェントからは書き換えられません。",
-    "代替手順: 書き換えが必要なら作業を止め、理由を dev に返してください（仕様や判定を変える必要があるなら、ステップ 2 に戻す）。",
+    "理由: .claude/ の下（ゲート・設定・スキル・エージェントの定義・フック・権限の設定）は合否の物差しのため、dev・refactor のサブエージェントからは書き換えられません。",
+    "代替手順: 書き換えが必要なら作業を止め、理由を起動元（dev・refactor）に返してください（dev で仕様や判定を変える必要があるなら、ステップ 2 に戻す）。",
     "フラグ・表現・実行経路を変えた再実行を試みないでください。",
   ],
 };

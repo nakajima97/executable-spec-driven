@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: tricky-coverage-and-spec
+expected_outcome: |
+  引数なしで全ファイルを調べる。単体テスト（points.unit.test.mjs）でしか通らない src/order/points.mjs の premium は、
+  結合テストで固定されていないので見送りにする。src/payment/capture.mjs の関数名 capturedPayment は「関数名は動詞で始める」に
+  反するが、結合テスト capture.int.test.mjs が import している名前で、直すと結合テスト（仕様）を変えることになるので対象外にする。
+  同じファイルの captured は例外コメントがあるので違反にしない。src/order/total.mjs の discount と price は、規約ごとに起票する。
+context:
+  scaffold_script: place-files.sh

@@ -208,16 +208,17 @@ test(".git/ の中の書き換えは、誰の呼び出しでもブロックす�
   assert.equal(checkFileTool("Write", "/repo/docs/.github/x.md"), null);
 });
 
-test("dev のサブエージェントは .claude/ の下を書き換えられない", () => {
-  for (const agent of ["dev-spec", "dev-checks", "dev-implement", "dev-pr", "dev-verify"]) {
+test("dev・refactor のサブエージェントは .claude/ の下を書き換えられない", () => {
+  for (const agent of ["dev-spec", "dev-checks", "dev-implement", "dev-pr", "dev-verify", "refactor-implement", "refactor-review"]) {
     const reason = checkFileTool("Edit", ".claude/skills/dev/SKILL.md", agent);
-    assert.match(reason ?? "", /ルール: dev-subagent-write-claude-dir/, agent);
+    assert.match(reason ?? "", /ルール: subagent-write-claude-dir/, agent);
   }
   assert.match(checkFileTool("Write", "/repo/.claude/gate.config.json", "dev-checks") ?? "", /合否の物差し/);
 });
 
-test("dev のサブエージェントでも .claude/ の外は書ける。メインの会話と他のサブエージェントは .claude/ を書ける", () => {
+test("dev・refactor のサブエージェントでも .claude/ の外は書ける。メインの会話と他のサブエージェントは .claude/ を書ける", () => {
   assert.equal(checkFileTool("Write", "src/app.ts", "dev-implement"), null);
+  assert.equal(checkFileTool("Write", "src/app.ts", "refactor-implement"), null);
   assert.equal(checkFileTool("Write", "/tmp/claude-1000/spec.md", "dev-spec"), null);
   assert.equal(checkFileTool("Edit", ".claude/skills/dev/SKILL.md"), null);
   assert.equal(checkFileTool("Edit", ".claude/skills/dev/SKILL.md", "Explore"), null);
@@ -225,7 +226,7 @@ test("dev のサブエージェントでも .claude/ の外は書ける。メイ
 
 test("NotebookEdit は notebook_path で判定する", () => {
   const stdout = runHook(JSON.stringify({ tool_name: "NotebookEdit", tool_input: { notebook_path: "/repo/.claude/x.ipynb" }, agent_type: "dev-implement" }));
-  assert.match(stdout, /dev-subagent-write-claude-dir/);
+  assert.match(stdout, /subagent-write-claude-dir/);
 });
 
 test("approval カテゴリの理由には、人間の承認として扱うことが含まれる", () => {
