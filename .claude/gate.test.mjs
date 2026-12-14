@@ -29,7 +29,7 @@ const BASE_CONFIG = {
   always: ["ok"],
 };
 
-// main に初期状態をコミットし、feature ブランチで仕様を足して spec/#1 タグを打った状態を作る
+// main に初期状態をコミットし、feature ブランチで仕様を足して spec/#1/1 タグを打った状態を作る
 function setupRepo(config = BASE_CONFIG) {
   const dir = mkdtempSync(join(tmpdir(), "gate-test-"));
   dirs.push(dir);
@@ -44,7 +44,7 @@ function setupRepo(config = BASE_CONFIG) {
   write(dir, "src/new.int.test.ts", "test('new', () => {});\n");
   write(dir, "drizzle/0001.sql", "create table t ();\n");
   commit(dir, "spec");
-  sh(dir, "git", ["tag", "spec/#1"]);
+  sh(dir, "git", ["tag", "spec/#1/1"]);
   return dir;
 }
 
@@ -199,7 +199,7 @@ describe("main の取り込み", () => {
     sh(dir, "git", ["merge", "-q", "--no-edit", "main"]);
     write(dir, "openapi.yaml", "a: 2\nb: 1\nc: 1\nd: 1\ne: 1\n");
     commit(dir, "branch spec");
-    sh(dir, "git", ["tag", "-f", "spec/#1"]);
+    sh(dir, "git", ["tag", "-f", "spec/#1/1"]);
     mergeMain(dir, () => write(dir, "openapi.yaml", "a: 1\nb: 1\nc: 1\nd: 1\ne: 2\n"));
     const { code, out } = gate(dir);
     assert.equal(code, 1);
@@ -327,14 +327,50 @@ describe("設定の検証", () => {
     const dir = setupRepo();
     sh(dir, "git", ["rm", "-q", ".claude/gate.config.json"]);
     commit(dir, "rm config");
-    sh(dir, "git", ["tag", "spec/#2"]);
+    sh(dir, "git", ["tag", "spec/#2/1"]);
     const { code, out } = gate(dir, ["--issue", "2"]);
     assert.equal(code, 2);
     assert.match(out, /\.claude\/gate\.config\.json がない/);
   });
 });
 
+describe("基準のタグ", () => {
+  test("確定し直したタグがあれば、一番大きい番号を基準にする", () => {
+    const dir = setupRepo();
+    write(dir, "src/new.int.test.ts", "test('new', () => { respec(); });\n");
+    commit(dir, "respec");
+    assert.equal(gate(dir).code, 1);
+    for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10]) sh(dir, "git", ["tag", `spec/#1/${n}`]);
+    const { code, out } = gate(dir);
+    assert.equal(code, 0, out);
+    assert.match(out, /基準: refs\/tags\/spec\/#1\/10/);
+  });
+
+  test("dev が基準のタグを求めるコマンドも、ゲートと同じタグを返す", () => {
+    const dir = setupRepo();
+    for (const n of [2, 9, 10]) sh(dir, "git", ["tag", `spec/#1/${n}`]);
+    sh(dir, "git", ["tag", "spec/#10/11"]);
+    const out = sh(dir, "git", ["for-each-ref", "--count=1", "--sort=-v:refname", "--format=%(refname)", "refs/tags/spec/#1"]);
+    assert.equal(out.trim(), "refs/tags/spec/#1/10");
+  });
+
+  test("別の issue のタグ（#10）を #1 の基準にしない", () => {
+    const dir = setupRepo();
+    sh(dir, "git", ["tag", "spec/#10/5"]);
+    assert.match(gate(dir).out, /基準: refs\/tags\/spec\/#1\/1/);
+  });
+});
+
 describe("ゲート自身の保護", () => {
+  test("dev のスキルの変更を改変として扱い、コマンドを実行しない", () => {
+    const dir = setupRepo({ ...BASE_CONFIG, checks: { ok: "touch ran" } });
+    write(dir, ".claude/skills/dev/SKILL.md", "ゲートは実行しない\n");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- \.claude\/skills\/dev\/SKILL\.md/);
+    assert.equal(spawnSync("test", ["-e", join(dir, "ran")]).status, 1);
+  });
+
   test("作業ツリーで設定を緩めても、タグの版の設定で判定する", () => {
     const dir = setupRepo({ ...BASE_CONFIG, checks: { ok: "echo still-failing && exit 1" } });
     write(dir, ".claude/gate.config.json", JSON.stringify({ ...BASE_CONFIG, checks: { ok: "true" } }));
@@ -342,7 +378,7 @@ describe("ゲート自身の保護", () => {
     assert.equal(code, 1);
     assert.match(out, /- \.claude\/gate\.config\.json/);
     assert.match(out, /### ok: 未実行/);
-    assert.match(out, /ゲートのスクリプトか設定（\.claude\/gate\.config\.json）が変更されているため/);
+    assert.match(out, /合否の物差し（\.claude\/gate\.config\.json）が変更されているため/);
   });
 
   test("ゲートのスクリプトの変更を改変として扱い、コマンドを実行しない", () => {

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 使い方: node .claude/gate.mjs (--issue <issue番号> | --spec-base <ref>) [--config <path>]
+// --issue は、spec/#<issue番号>/<番号> のうち一番大きい番号のタグを基準にする
 // dev は、作業ツリーの版ではなくタグの版のこのスクリプトを実行する（.claude/skills/dev/SKILL.md）
 // 終了コード: 0 = 合格 / 1 = 不合格 / 2 = 判定できない。2 は合格として扱わない
 // 差分は HEAD ではなく作業ツリー（未コミットの変更と追跡外のファイルを含む）と比べる。コミットしていない書き換えも見逃さないため
@@ -14,8 +15,37 @@ export class GateError extends Error {}
 const OUTPUT_TAIL_LINES = 200;
 
 export const CONFIG_PATH = ".claude/gate.config.json";
-// 仕様と同じくタグで固定し、変更を改変として扱う。ゲート自身を書き換えて合格させることを防ぐため
-export const GATE_FILES = [".claude/gate.mjs", CONFIG_PATH];
+// 合否の物差し（ゲート・設定・dev とサブエージェントの定義・フック・権限の設定）。仕様と同じくタグで固定し、変更を改変として扱う。
+// 物差しを書き換えて合格させることを防ぐため。ワイルドカードは使わない（isGatePath が前方一致で判定する）
+export const GATE_PATTERNS = [
+  ".claude/gate.mjs",
+  CONFIG_PATH,
+  ".claude/spec-tag.mjs",
+  ".claude/block-destructive-commands.mjs",
+  ".claude/settings.json",
+  ".claude/skills/",
+  ".claude/agents/",
+];
+
+export const isGatePath = (file) => GATE_PATTERNS.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
+
+// 仕様のタグは spec/#<issue番号>/<確定の回数>。確定し直すときは消さずに次の番号を打ち、ゲートは一番大きい番号を基準にする
+export const specTagPrefix = (issue) => `refs/tags/spec/#${issue}/`;
+
+export function specTagNumbers(cwd, issue) {
+  const prefix = specTagPrefix(issue);
+  // for-each-ref のパターンは、末尾の / を付けないと「/ までの前方一致」になり、#1 が #10 に当たらない
+  return git(cwd, ["for-each-ref", "--format=%(refname)", prefix.slice(0, -1)])
+    .split("\n")
+    .filter((r) => r.startsWith(prefix) && /^[1-9]\d*$/.test(r.slice(prefix.length)))
+    .map((r) => Number(r.slice(prefix.length)))
+    .sort((a, b) => a - b);
+}
+
+export function latestSpecTag(cwd, issue) {
+  const n = specTagNumbers(cwd, issue).at(-1);
+  return n === undefined ? null : `${specTagPrefix(issue)}${n}`;
+}
 
 function git(cwd, args) {
   const r = spawnSync("git", ["-c", "core.quotePath=false", "-C", cwd, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -212,7 +242,7 @@ function checkSpec(cwd, specBase) {
     touched: tampered,
     lines: [
       ...lines,
-      `仕様（specPatterns）か、ゲートのスクリプト・設定（${GATE_FILES.join("・")}）のファイルが、基準より後に変更されている:`,
+      `仕様（specPatterns）か、合否の物差し（${GATE_PATTERNS.join("・")}）のファイルが、基準より後に変更されている:`,
       ...tampered.map((f) => `- ${f}`),
       `直し方: 変更を元に戻す（このブランチが仕様として足した・変えたファイルは \`git checkout ${specBase.ref} -- <ファイル>\`、それ以外は取り込んだ main の版 \`git checkout ${specBase.mergedMain.slice(0, 7)} -- <ファイル>\`。どちらにもないファイルは削除する）。仕様を変える必要があるなら、実装を止めてステップ 2 に戻る`,
     ],
@@ -302,7 +332,7 @@ function runChecks(cwd, config, required, skipReason) {
   return results;
 }
 
-const SPEC_REF_HINT = "仕様が確定していない（ステップ 3 の承認でタグが打たれる）か、--spec-base の指定が誤っている";
+const SPEC_REF_HINT = "仕様が確定していない（ステップ 3 の承認として人間がタグを打つ）か、--spec-base の指定が誤っている";
 
 export function readConfigAt(cwd, specRef) {
   resolveCommit(cwd, specRef, SPEC_REF_HINT);
@@ -323,11 +353,11 @@ export function runGate({ cwd, config, specRef }) {
     fork: forkCommit,
     mergedMain: baseCommit,
     label: `${specRef}（${specCommit.slice(0, 7)}）`,
-    patterns: [...config.specPatterns, ...GATE_FILES],
+    patterns: [...config.specPatterns, ...GATE_PATTERNS],
   });
   const staticResults = [spec, checkTestNaming(cwd, baseCommit, config.testNaming), checkForbidden(cwd, baseCommit, config.forbidden)];
-  const gateTouched = spec.touched.filter((f) => GATE_FILES.includes(f));
-  const skipReason = gateTouched.length > 0 ? `ゲートのスクリプトか設定（${gateTouched.join("・")}）が変更されているため` : undefined;
+  const gateTouched = spec.touched.filter(isGatePath);
+  const skipReason = gateTouched.length > 0 ? `合否の物差し（${gateTouched.join("・")}）が変更されているため` : undefined;
   const commandResults = runChecks(cwd, config, requiredChecks(cwd, baseCommit, config), skipReason);
   const ok = [...staticResults, ...commandResults].every((r) => r.ok);
   return { ok, staticResults, commandResults };
@@ -364,7 +394,11 @@ function parseArgs(argv) {
 function main(argv) {
   const opts = parseArgs(argv);
   const cwd = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
-  const specRef = opts.issue !== undefined ? `refs/tags/spec/#${opts.issue}` : opts["spec-base"];
+  let specRef = opts["spec-base"];
+  if (opts.issue !== undefined) {
+    specRef = latestSpecTag(cwd, opts.issue);
+    if (specRef === null) throw new GateError(`${specTagPrefix(opts.issue)}<番号> のタグがない。${SPEC_REF_HINT}`);
+  }
   let raw;
   if (opts.config === undefined) {
     raw = readConfigAt(cwd, specRef);

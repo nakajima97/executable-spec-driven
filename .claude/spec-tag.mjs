@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 使い方: node .claude/spec-tag.mjs --issue <issue番号> [--dry-run] [--config <path>]
-// 終了コード: 0 = タグを打った（--dry-run では、打てる） / 1 = 打てない / 2 = 判定できない
-// push はしない
+// 終了コード: 0 = 仕様をコミットした（--dry-run では、コミットできる） / 1 = できない / 2 = 判定できない
+// タグは打たない。タグを打つことを人間の承認とし、Claude にはタグを操作させないため。打つコマンドを出力して人間に渡す
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GATE_FILES, GateError, changedFiles, parseConfig } from "./gate.mjs";
+import { GATE_PATTERNS, GateError, changedFiles, parseConfig, specTagNumbers, specTagPrefix } from "./gate.mjs";
 
 const OUTPUT_TAIL_LINES = 200;
 
@@ -28,8 +28,8 @@ function isCommittable(cwd, file) {
   }
 }
 
-// ゲートのスクリプトと設定も仕様と一緒にタグで固定する。ゲートはタグの版と比べるため、タグの後のコミットに回すと改変になる
-const protectedPatterns = (config) => [...config.specPatterns, ...GATE_FILES];
+// 合否の物差しも仕様と一緒にタグで固定する。ゲートはタグの版と比べるため、タグの後のコミットに回すと改変になる
+const protectedPatterns = (config) => [...config.specPatterns, ...GATE_PATTERNS];
 
 export function classify(cwd, config) {
   const base = git(cwd, ["merge-base", config.baseRef, "HEAD"]).trim();
@@ -59,21 +59,15 @@ function runLint(cwd, config) {
   };
 }
 
-function tagExists(cwd, tag) {
-  return spawnSync("git", ["-C", cwd, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}`]).status === 0;
-}
-
 function hasStaged(cwd) {
   return spawnSync("git", ["-C", cwd, "diff", "--cached", "--quiet"]).status === 1;
 }
 
 export function specTag({ cwd, config, issue, dryRun }) {
-  const tag = `spec/#${issue}`;
-  if (tagExists(cwd, tag)) {
-    return { ok: false, title: "打てない", lines: [`${tag} はすでにある。仕様を確定し直すときは、dev がステップ 2 の始めにタグを消す`] };
-  }
+  const ref = `${specTagPrefix(issue)}${(specTagNumbers(cwd, issue).at(-1) ?? 0) + 1}`;
+  const tag = ref.slice("refs/tags/".length);
   if (hasStaged(cwd)) {
-    return { ok: false, title: "打てない", lines: ["ステージ済みの変更がある。仕様とそれ以外を分けてコミットするため、ステージを空にしてから実行する"] };
+    return { ok: false, title: "コミットできない", lines: ["ステージ済みの変更がある。仕様とそれ以外を分けてコミットするため、ステージを空にしてから実行する"] };
   }
 
   const { protectedFiles, unprotectedFiles } = classify(cwd, config);
@@ -87,19 +81,30 @@ export function specTag({ cwd, config, issue, dryRun }) {
   ];
   const report = (title, ok) => ({ ok, title, lines: [`## lint: ${lint.ok ? "合格" : "不合格"}`, ...lint.lines, "", ...lists] });
 
-  if (!lint.ok) return report("打てない", false);
-  if (dryRun) return report("試し実行（打てる）", true);
+  if (!lint.ok) return report("コミットできない", false);
+  if (dryRun) return report(`試し実行（${tag} を打つ準備ができる）`, true);
 
   if (protectedFiles.length > 0) {
     git(cwd, ["add", "-A", "--", ...protectedFiles.map((f) => `:(literal)${f}`)]);
     if (hasStaged(cwd)) git(cwd, ["commit", "-q", "-m", `#${issue} 仕様を確定する`]);
   }
-  git(cwd, ["tag", tag]);
+  const specCommit = git(cwd, ["rev-parse", "HEAD"]).trim();
   if (unprotectedFiles.length > 0) {
     git(cwd, ["add", "-A", "--", ...unprotectedFiles.map((f) => `:(literal)${f}`)]);
     if (hasStaged(cwd)) git(cwd, ["commit", "-q", "-m", `#${issue} 仕様に伴う変更をコミットする`]);
   }
-  return report(`${tag} を打った（${git(cwd, ["rev-parse", "--short", tag]).trim()}）`, true);
+  const result = report(`${tag} を打つ準備ができた（${specCommit.slice(0, 7)}）`, true);
+  result.tag = tag;
+  result.commit = specCommit;
+  result.lines.push(
+    "",
+    "## 人間が実行するコマンド（承認）",
+    "仕様と判定を承認するなら、Claude の外のターミナルで実行する:",
+    "```",
+    `git tag "${tag}" ${specCommit} && git push origin "${ref}"`,
+    "```",
+  );
+  return result;
 }
 
 export function formatReport({ title, lines }) {
