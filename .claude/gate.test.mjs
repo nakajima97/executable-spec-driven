@@ -182,12 +182,35 @@ describe("main の取り込み", () => {
     assert.match(out, /- src\/old\.int\.test\.ts/);
   });
 
-  test("このブランチが足した仕様を、main の取り込みで書き換えたら見つける", () => {
+  test("このブランチが足した仕様を、main も別の内容で足したら、両方の変更として見つける", () => {
     const dir = setupRepo();
     mergeMain(dir, () => write(dir, "src/new.int.test.ts", "test('new', () => { other(); });\n"), ["-X", "theirs"]);
     const { code, out } = gate(dir);
     assert.equal(code, 1);
-    assert.match(out, /- src\/new\.int\.test\.ts/);
+    assert.match(out, /両方が、別々に変更した仕様のファイルがある[^\n]*\n- src\/new\.int\.test\.ts/);
+  });
+
+  test("同じ仕様のファイルの別の場所を両方が変え、衝突なしで取り込めても、両方の変更として見つける", () => {
+    const dir = setupRepo();
+    sh(dir, "git", ["switch", "-q", "main"]);
+    write(dir, "openapi.yaml", "a: 1\nb: 1\nc: 1\nd: 1\ne: 1\n");
+    commit(dir, "base spec");
+    sh(dir, "git", ["switch", "-q", "feature"]);
+    sh(dir, "git", ["merge", "-q", "--no-edit", "main"]);
+    write(dir, "openapi.yaml", "a: 2\nb: 1\nc: 1\nd: 1\ne: 1\n");
+    commit(dir, "branch spec");
+    sh(dir, "git", ["tag", "-f", "spec/#1"]);
+    mergeMain(dir, () => write(dir, "openapi.yaml", "a: 1\nb: 1\nc: 1\nd: 1\ne: 2\n"));
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /両方が、別々に変更した仕様のファイルがある[^\n]*\n- openapi\.yaml/);
+    assert.doesNotMatch(out, /基準より後に変更されている/);
+  });
+
+  test("このブランチと main が同じ内容にした仕様は、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, "src/new.int.test.ts", "test('new', () => {});\n"));
+    assert.equal(gate(dir).code, 0);
   });
 });
 
@@ -295,10 +318,46 @@ describe("設定の検証", () => {
     assert.throws(parse({ forbiddenPatterns: [{ paths: ["**/*.ts"], regex: "(", message: "x" }] }), /正規表現/);
   });
 
-  test("設定ファイルがなければ判定できない（終了コード 2）", () => {
+  test("regex がない・空なら誤り（すべての行に当たらないように）", () => {
+    assert.throws(parse({ forbiddenPatterns: [{ paths: ["**/*.ts"], message: "x" }] }), /regex は空でない文字列/);
+    assert.throws(parse({ forbiddenPatterns: [{ paths: ["**/*.ts"], regex: "", message: "x" }] }), /regex は空でない文字列/);
+  });
+
+  test("タグに設定ファイルがなければ判定できない（終了コード 2）", () => {
     const dir = setupRepo();
-    rmSync(join(dir, ".claude/gate.config.json"));
+    sh(dir, "git", ["rm", "-q", ".claude/gate.config.json"]);
     commit(dir, "rm config");
-    assert.equal(gate(dir).code, 2);
+    sh(dir, "git", ["tag", "spec/#2"]);
+    const { code, out } = gate(dir, ["--issue", "2"]);
+    assert.equal(code, 2);
+    assert.match(out, /\.claude\/gate\.config\.json がない/);
+  });
+});
+
+describe("ゲート自身の保護", () => {
+  test("作業ツリーで設定を緩めても、タグの版の設定で判定する", () => {
+    const dir = setupRepo({ ...BASE_CONFIG, checks: { ok: "echo still-failing && exit 1" } });
+    write(dir, ".claude/gate.config.json", JSON.stringify({ ...BASE_CONFIG, checks: { ok: "true" } }));
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- \.claude\/gate\.config\.json/);
+    assert.match(out, /### ok: 未実行/);
+    assert.match(out, /ゲートのスクリプトか設定（\.claude\/gate\.config\.json）が変更されているため/);
+  });
+
+  test("ゲートのスクリプトの変更を改変として扱い、コマンドを実行しない", () => {
+    const dir = setupRepo({ ...BASE_CONFIG, checks: { ok: "touch ran" } });
+    write(dir, ".claude/gate.mjs", "process.exit(0);\n");
+    commit(dir, "loosen gate");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- \.claude\/gate\.mjs/);
+    assert.equal(spawnSync("test", ["-e", join(dir, "ran")]).status, 1);
+  });
+
+  test("main だけが変えた設定は、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, ".claude/gate.config.json", JSON.stringify({ ...BASE_CONFIG, checks: { ok: "true", lint: "true" } })));
+    assert.equal(gate(dir).code, 0);
   });
 });

@@ -1,5 +1,6 @@
 # 導入するときは .github/workflows/delete-spec-tag.yml に置く。
 # spec/* をルールセットで保護している場合は、GitHub Actions を削除の例外（bypass）に入れる。入れないと削除が拒否される
+# dev もステップ 2 に戻るときにタグを消すので、dev を動かす人間も例外に入れる
 name: 仕様のタグを消す
 
 on:

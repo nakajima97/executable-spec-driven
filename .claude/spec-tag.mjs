@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GateError, changedFiles, parseConfig } from "./gate.mjs";
+import { GATE_FILES, GateError, changedFiles, parseConfig } from "./gate.mjs";
 
 const OUTPUT_TAIL_LINES = 200;
 
@@ -18,8 +18,6 @@ function git(cwd, args) {
   return r.stdout;
 }
 
-const toPathspec = (pattern) => `:(glob)${pattern.endsWith("/") ? `${pattern}**` : pattern}`;
-
 // サンドボックスは、保護された名前の場所に、文字デバイスなどの通常でないファイルを置くことがある。それらをコミットしないため
 function isCommittable(cwd, file) {
   try {
@@ -30,10 +28,13 @@ function isCommittable(cwd, file) {
   }
 }
 
+// ゲートのスクリプトと設定も仕様と一緒にタグで固定する。ゲートはタグの版と比べるため、タグの後のコミットに回すと改変になる
+const protectedPatterns = (config) => [...config.specPatterns, ...GATE_FILES];
+
 export function classify(cwd, config) {
   const base = git(cwd, ["merge-base", config.baseRef, "HEAD"]).trim();
   const all = changedFiles(cwd, base, ["**"]).filter((f) => isCommittable(cwd, f));
-  const spec = new Set(changedFiles(cwd, base, config.specPatterns));
+  const spec = new Set(changedFiles(cwd, base, protectedPatterns(config)));
   return {
     protectedFiles: all.filter((f) => spec.has(f)),
     unprotectedFiles: all.filter((f) => !spec.has(f)),
@@ -69,7 +70,7 @@ function hasStaged(cwd) {
 export function specTag({ cwd, config, issue, dryRun }) {
   const tag = `spec/#${issue}`;
   if (tagExists(cwd, tag)) {
-    return { ok: false, title: "打てない", lines: [`${tag} はすでにある。仕様を確定し直すなら、人間がタグを消してから実行する`] };
+    return { ok: false, title: "打てない", lines: [`${tag} はすでにある。仕様を確定し直すときは、dev がステップ 2 の始めにタグを消す`] };
   }
   if (hasStaged(cwd)) {
     return { ok: false, title: "打てない", lines: ["ステージ済みの変更がある。仕様とそれ以外を分けてコミットするため、ステージを空にしてから実行する"] };
@@ -90,7 +91,7 @@ export function specTag({ cwd, config, issue, dryRun }) {
   if (dryRun) return report("試し実行（打てる）", true);
 
   if (protectedFiles.length > 0) {
-    git(cwd, ["add", "-A", "--", ...config.specPatterns.map(toPathspec)]);
+    git(cwd, ["add", "-A", "--", ...protectedFiles.map((f) => `:(literal)${f}`)]);
     if (hasStaged(cwd)) git(cwd, ["commit", "-q", "-m", `#${issue} 仕様を確定する`]);
   }
   git(cwd, ["tag", tag]);

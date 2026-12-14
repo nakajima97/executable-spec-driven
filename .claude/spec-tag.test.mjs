@@ -75,6 +75,17 @@ describe("試し実行", () => {
   });
 });
 
+describe("ゲートの設定", () => {
+  test("ステップ 3 で変えた設定は、仕様と一緒にタグで固定する", () => {
+    const dir = setupRepo();
+    write(dir, ".claude/gate.config.json", JSON.stringify({ ...BASE_CONFIG, checks: { lint: "true", ok: "true", e2e: "true" } }));
+    const { code, out } = run(dir);
+    assert.equal(code, 0, out);
+    assert.ok(filesAt(dir, "spec/#1").includes(".claude/gate.config.json"));
+    assert.equal(sh(dir, "git", ["diff", "--name-only", "spec/#1", "HEAD", "--", ".claude/gate.config.json"]), "");
+  });
+});
+
 describe("タグを打つ", () => {
   test("仕様だけのコミットにタグを打ち、残りは後のコミットにする", () => {
     const dir = setupRepo();

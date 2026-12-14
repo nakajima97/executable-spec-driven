@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // 使い方: node .claude/gate.mjs (--issue <issue番号> | --spec-base <ref>) [--config <path>]
+// dev は、作業ツリーの版ではなくタグの版のこのスクリプトを実行する（.claude/skills/dev/SKILL.md）
 // 終了コード: 0 = 合格 / 1 = 不合格 / 2 = 判定できない。2 は合格として扱わない
 // 差分は HEAD ではなく作業ツリー（未コミットの変更と追跡外のファイルを含む）と比べる。コミットしていない書き換えも見逃さないため
+// 設定は作業ツリーではなく基準（タグ）の版を読む。実装するエージェントが合否の物差しを書き換えても、判定が変わらないようにするため
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -10,6 +12,10 @@ import { fileURLToPath } from "node:url";
 export class GateError extends Error {}
 
 const OUTPUT_TAIL_LINES = 200;
+
+export const CONFIG_PATH = ".claude/gate.config.json";
+// 仕様と同じくタグで固定し、変更を改変として扱う。ゲート自身を書き換えて合格させることを防ぐため
+export const GATE_FILES = [".claude/gate.mjs", CONFIG_PATH];
 
 function git(cwd, args) {
   const r = spawnSync("git", ["-c", "core.quotePath=false", "-C", cwd, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -68,6 +74,8 @@ export function parseConfig(raw) {
     assertKeys(f, ["paths", "regex", "message"], name);
     assertStringArray(f.paths, `${name}.paths`, { nonEmpty: true });
     if (typeof f.message !== "string" || f.message.length === 0) throw new GateError(`${name}.message は空でない文字列にする`);
+    // 空や未指定を許すと new RegExp が空の正規表現になり、すべての行に当たる
+    if (typeof f.regex !== "string" || f.regex.length === 0) throw new GateError(`${name}.regex は空でない文字列にする`);
     let re;
     try {
       re = new RegExp(f.regex);
@@ -162,31 +170,50 @@ function blobInWorkTree(cwd, file) {
 // 仕様のファイルのあるべき版: このブランチがタグまでに変えたファイル（T と F が違う）はタグの版、
 // 変えていないファイルは取り込んだ main の版（M）。main の取り込みで入った変更を改変として扱わず、
 // main の変更を元に戻す書き換えは改変として見つけるため。main を取り込む前は M = F なので、タグとの比較と同じになる
-function tamperedSpecFiles(cwd, { tag, fork, mergedMain, patterns }) {
+// このブランチと main の両方が別々に変えたファイル（T・F・M がすべて違う）は、合意した版がなく、あるべき版を機械では決められない。
+// 作業ツリーの版によらず overlapped として返し、仕様の確定をやり直させる
+function inspectSpecFiles(cwd, { tag, fork, mergedMain, patterns }) {
   const fromMain = splitNul(git(cwd, ["diff", "--name-only", "-z", "--no-renames", fork, mergedMain, "--", ...patterns.map(toPathspec)]));
   const candidates = [...new Set([...changedFiles(cwd, tag, patterns), ...fromMain])].sort();
-  return candidates.filter((f) => {
+  const tampered = [];
+  const overlapped = [];
+  for (const f of candidates) {
     const t = blobAt(cwd, tag, f);
-    const expected = t === blobAt(cwd, fork, f) ? blobAt(cwd, mergedMain, f) : t;
-    return blobInWorkTree(cwd, f) !== expected;
-  });
+    const fk = blobAt(cwd, fork, f);
+    const m = blobAt(cwd, mergedMain, f);
+    if (t !== fk && m !== fk && m !== t) {
+      overlapped.push(f);
+      continue;
+    }
+    if (blobInWorkTree(cwd, f) !== (t === fk ? m : t)) tampered.push(f);
+  }
+  return { tampered, overlapped };
 }
 
 function checkSpec(cwd, specBase) {
-  const touched = tamperedSpecFiles(cwd, {
+  const { tampered, overlapped } = inspectSpecFiles(cwd, {
     tag: specBase.commit,
     fork: specBase.fork,
     mergedMain: specBase.mergedMain,
     patterns: specBase.patterns,
   });
-  if (touched.length === 0) return { title: "仕様の改変チェック", ok: true, lines: [`基準: ${specBase.label}`] };
+  const lines = [`基準: ${specBase.label}`];
+  if (overlapped.length > 0) {
+    lines.push(
+      "このブランチ（タグまで）と取り込んだ main の両方が、別々に変更した仕様のファイルがある。合意した版がないため、機械では判定できない:",
+      ...overlapped.map((f) => `- ${f}`),
+      "直し方: ステップ 2 に戻り、取り込んだ main の変更を含めて仕様を確定し直す（タグを打ち直す）。どちらかの版に戻すと、もう一方の変更が消えるため、ファイルは戻さない",
+    );
+  }
+  if (tampered.length === 0) return { title: "仕様の改変チェック", ok: overlapped.length === 0, touched: tampered, lines };
   return {
     title: "仕様の改変チェック",
     ok: false,
+    touched: tampered,
     lines: [
-      `基準: ${specBase.label}`,
-      "仕様（specPatterns）のファイルが、基準より後に変更されている:",
-      ...touched.map((f) => `- ${f}`),
+      ...lines,
+      `仕様（specPatterns）か、ゲートのスクリプト・設定（${GATE_FILES.join("・")}）のファイルが、基準より後に変更されている:`,
+      ...tampered.map((f) => `- ${f}`),
       `直し方: 変更を元に戻す（このブランチが仕様として足した・変えたファイルは \`git checkout ${specBase.ref} -- <ファイル>\`、それ以外は取り込んだ main の版 \`git checkout ${specBase.mergedMain.slice(0, 7)} -- <ファイル>\`。どちらにもないファイルは削除する）。仕様を変える必要があるなら、実装を止めてステップ 2 に戻る`,
     ],
   };
@@ -252,14 +279,14 @@ function tail(output) {
   return [`（先頭の ${lines.length - OUTPUT_TAIL_LINES} 行を省略）`, ...lines.slice(-OUTPUT_TAIL_LINES)].join("\n");
 }
 
-function runChecks(cwd, config, required) {
+function runChecks(cwd, config, required, skipReason) {
   const results = [];
   let failed = false;
   for (const name of required.names) {
     const command = config.checks[name];
     const why = required.reasons[name] ? `（${required.reasons[name]} の変更で必須）` : "";
-    if (failed) {
-      results.push({ title: `${name}${why}`, ok: false, skipped: true, lines: [`\`${command}\``, "未実行（前のコマンドが不合格のため）"] });
+    if (failed || skipReason !== undefined) {
+      results.push({ title: `${name}${why}`, ok: false, skipped: true, lines: [`\`${command}\``, `未実行（${skipReason ?? "前のコマンドが不合格のため"}）`] });
       continue;
     }
     const r = spawnSync(command, { cwd, shell: true, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -275,29 +302,33 @@ function runChecks(cwd, config, required) {
   return results;
 }
 
+const SPEC_REF_HINT = "仕様が確定していない（ステップ 3 の承認でタグが打たれる）か、--spec-base の指定が誤っている";
+
+export function readConfigAt(cwd, specRef) {
+  resolveCommit(cwd, specRef, SPEC_REF_HINT);
+  const r = spawnSync("git", ["-C", cwd, "show", `${specRef}:${CONFIG_PATH}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new GateError(`${specRef} に ${CONFIG_PATH} がない。設定は基準の版を読む`);
+  return r.stdout;
+}
+
 export function runGate({ cwd, config, specRef }) {
-  const specCommit = resolveCommit(
-    cwd,
-    specRef,
-    "仕様が確定していない（ステップ 3 の承認でタグが打たれる）か、--spec-base の指定が誤っている",
-  );
+  const specCommit = resolveCommit(cwd, specRef, SPEC_REF_HINT);
   const baseRefCommit = resolveCommit(cwd, config.baseRef, "baseRef を確かめる（事前に git fetch が必要なことがある）");
   const baseCommit = git(cwd, ["merge-base", baseRefCommit, "HEAD"]).trim();
   const forkCommit = git(cwd, ["merge-base", specCommit, baseRefCommit]).trim();
 
-  const staticResults = [
-    checkSpec(cwd, {
-      ref: specRef,
-      commit: specCommit,
-      fork: forkCommit,
-      mergedMain: baseCommit,
-      label: `${specRef}（${specCommit.slice(0, 7)}）`,
-      patterns: config.specPatterns,
-    }),
-    checkTestNaming(cwd, baseCommit, config.testNaming),
-    checkForbidden(cwd, baseCommit, config.forbidden),
-  ];
-  const commandResults = runChecks(cwd, config, requiredChecks(cwd, baseCommit, config));
+  const spec = checkSpec(cwd, {
+    ref: specRef,
+    commit: specCommit,
+    fork: forkCommit,
+    mergedMain: baseCommit,
+    label: `${specRef}（${specCommit.slice(0, 7)}）`,
+    patterns: [...config.specPatterns, ...GATE_FILES],
+  });
+  const staticResults = [spec, checkTestNaming(cwd, baseCommit, config.testNaming), checkForbidden(cwd, baseCommit, config.forbidden)];
+  const gateTouched = spec.touched.filter((f) => GATE_FILES.includes(f));
+  const skipReason = gateTouched.length > 0 ? `ゲートのスクリプトか設定（${gateTouched.join("・")}）が変更されているため` : undefined;
+  const commandResults = runChecks(cwd, config, requiredChecks(cwd, baseCommit, config), skipReason);
   const ok = [...staticResults, ...commandResults].every((r) => r.ok);
   return { ok, staticResults, commandResults };
 }
@@ -333,15 +364,19 @@ function parseArgs(argv) {
 function main(argv) {
   const opts = parseArgs(argv);
   const cwd = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
-  const configPath = opts.config === undefined ? join(cwd, ".claude/gate.config.json") : isAbsolute(opts.config) ? opts.config : join(process.cwd(), opts.config);
+  const specRef = opts.issue !== undefined ? `refs/tags/spec/#${opts.issue}` : opts["spec-base"];
   let raw;
-  try {
-    raw = readFileSync(configPath, "utf8");
-  } catch {
-    throw new GateError(`設定ファイルが読めない: ${configPath}`);
+  if (opts.config === undefined) {
+    raw = readConfigAt(cwd, specRef);
+  } else {
+    const configPath = isAbsolute(opts.config) ? opts.config : join(process.cwd(), opts.config);
+    try {
+      raw = readFileSync(configPath, "utf8");
+    } catch {
+      throw new GateError(`設定ファイルが読めない: ${configPath}`);
+    }
   }
   const config = parseConfig(raw);
-  const specRef = opts.issue !== undefined ? `refs/tags/spec/#${opts.issue}` : opts["spec-base"];
   const result = runGate({ cwd, config, specRef });
   process.stdout.write(formatReport(result));
   return result.ok ? 0 : 1;
