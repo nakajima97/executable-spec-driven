@@ -91,6 +91,27 @@ const BLOCKED_CASES = [
   ["find . -name '*.tmp' | xargs rm -rf", "rm-recursive-force"],
   ["(git restore .)", "git-restore"],
   ["echo start\ngit reset --hard HEAD", "git-reset-hard"],
+  // 人間の承認に委ねる: タグの操作
+  ['git tag "spec/#1/1" 0123abc', "git-tag-create"],
+  ["git tag spec/#1/2", "git-tag-create"],
+  ["git -C /repo tag spec/#1/1", "git-tag-create"],
+  ["git tag -d spec/#1/1", "git-tag-modify"],
+  ["git tag -f spec/#1/1 HEAD", "git-tag-modify"],
+  ["git tag -a v1 -m release", "git-tag-modify"],
+  ["git tag --delete spec/#1/1", "git-tag-modify"],
+  ['git push origin "refs/tags/spec/#1/1"', "git-push-tag"],
+  ['git push origin "spec/#1/1"', "git-push-tag"],
+  ["git push origin --delete refs/tags/spec/#1/1", "git-push-tag"],
+  ["git push origin :spec/#1/1", "git-push-tag"],
+  ["git push --tags", "git-push-tag"],
+  ["git push --follow-tags", "git-push-tag"],
+  ["git push --mirror origin", "git-push-tag"],
+  ['git update-ref "refs/tags/spec/#1/1" HEAD', "git-ref-tags"],
+  ["git fetch origin refs/tags/spec/#1/1:refs/tags/spec/#1/1", "git-ref-tags"],
+  ["gh api --method DELETE repos/o/r/git/refs/tags/spec/%231/1", "gh-api-refs"],
+  ["gh api repos/o/r/git/refs -f ref=refs/tags/spec/#1/1 -f sha=abc", "gh-api-refs"],
+  ["gh release create v1", "gh-release-write"],
+  ["echo ok && git tag spec/#1/1", "git-tag-create"],
 ];
 
 // --- 通過するべきコマンド ---
@@ -115,6 +136,18 @@ const ALLOWED_CASES = [
   // 引用符内の破壊的パターン文字列（コマンド区切りを含まない）は誤検知しない
   'echo "git reset --hard は使わない"',
   'git commit -m "rm -rf の説明を追記"',
+  // タグの読み取りは通す
+  "git tag",
+  "git tag -l",
+  "git tag --list 'spec/*'",
+  "git tag --contains HEAD",
+  'git ls-remote --exit-code --tags origin "refs/tags/spec/#1/1"',
+  'git rev-parse "refs/tags/spec/#1/1^{commit}"',
+  'git show "refs/tags/spec/#1/1:.claude/gate.mjs"',
+  "git for-each-ref --count=1 --sort=-v:refname --format='%(refname)' \"refs/tags/spec/#1\"",
+  "git fetch",
+  "git push -u origin feature/1-login",
+  "git log --tags --oneline",
 ];
 
 test("破壊的コマンドは deny され、理由と代替手順が返る", () => {
@@ -150,14 +183,54 @@ test("非破壊的コマンドは何も出力せず通過する", () => {
   }
 });
 
-test("Bash 以外のツールは検査しない", () => {
-  const stdout = runHook(
-    JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: "note.md", content: "rm -rf /" },
-    }),
-  );
-  assert.equal(stdout, "");
+/**
+ * ファイルを書くツールの呼び出しをフックに渡し、deny された場合は理由を、通過した場合は null を返す。
+ */
+function checkFileTool(toolName, filePath, agentType) {
+  const payload = { tool_name: toolName, tool_input: { file_path: filePath, content: "rm -rf /" }, cwd: "/repo" };
+  if (agentType !== undefined) payload.agent_type = agentType;
+  const stdout = runHook(JSON.stringify(payload));
+  if (stdout === "") return null;
+  return JSON.parse(stdout).hookSpecificOutput.permissionDecisionReason;
+}
+
+test("ファイルを書くツールの内容（コマンドの文字列）は検査しない", () => {
+  assert.equal(checkFileTool("Write", "note.md"), null);
+});
+
+test(".git/ の中の書き換えは、誰の呼び出しでもブロックする", () => {
+  for (const tool of ["Edit", "Write", "MultiEdit"]) {
+    assert.match(checkFileTool(tool, ".git/refs/tags/spec/#1/1") ?? "", /ルール: write-git-dir/);
+  }
+  assert.match(checkFileTool("Write", "/repo/.git/packed-refs") ?? "", /ルール: write-git-dir/);
+  assert.match(checkFileTool("Write", "/repo/src/../.git/HEAD", "dev-implement") ?? "", /ルール: write-git-dir/);
+  assert.equal(checkFileTool("Write", "/repo/.gitignore"), null);
+  assert.equal(checkFileTool("Write", "/repo/docs/.github/x.md"), null);
+});
+
+test("dev のサブエージェントは .claude/ の下を書き換えられない", () => {
+  for (const agent of ["dev-spec", "dev-checks", "dev-implement", "dev-pr", "dev-verify"]) {
+    const reason = checkFileTool("Edit", ".claude/skills/dev/SKILL.md", agent);
+    assert.match(reason ?? "", /ルール: dev-subagent-write-claude-dir/, agent);
+  }
+  assert.match(checkFileTool("Write", "/repo/.claude/gate.config.json", "dev-checks") ?? "", /合否の物差し/);
+});
+
+test("dev のサブエージェントでも .claude/ の外は書ける。メインの会話と他のサブエージェントは .claude/ を書ける", () => {
+  assert.equal(checkFileTool("Write", "src/app.ts", "dev-implement"), null);
+  assert.equal(checkFileTool("Write", "/tmp/claude-1000/spec.md", "dev-spec"), null);
+  assert.equal(checkFileTool("Edit", ".claude/skills/dev/SKILL.md"), null);
+  assert.equal(checkFileTool("Edit", ".claude/skills/dev/SKILL.md", "Explore"), null);
+});
+
+test("NotebookEdit は notebook_path で判定する", () => {
+  const stdout = runHook(JSON.stringify({ tool_name: "NotebookEdit", tool_input: { notebook_path: "/repo/.claude/x.ipynb" }, agent_type: "dev-implement" }));
+  assert.match(stdout, /dev-subagent-write-claude-dir/);
+});
+
+test("approval カテゴリの理由には、人間の承認として扱うことが含まれる", () => {
+  const reason = checkCommand("git push --tags");
+  assert.ok(reason.includes("人間の承認"), reason);
 });
 
 test("入力異常時は fail-open（exit 0・出力なし）", () => {

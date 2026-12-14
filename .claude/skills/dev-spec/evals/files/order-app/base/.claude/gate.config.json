@@ -1,0 +1,25 @@
+{
+  "specPatterns": [
+    "**/presentational/",
+    "src/frontend/src/components/shadcn/",
+    "src/frontend/src/styles/",
+    "src/frontend/src/test/handlers/",
+    "**/*.int.test.ts",
+    "**/*.int.test.tsx",
+    "src/backend/openapi.yaml",
+    "src/backend/drizzle/",
+    "src/backend/src/db/schema.ts",
+    "src/backend/test/factories/",
+    "docs/er-diagram.md"
+  ],
+  "baseRef": "main",
+  "testNaming": {
+    "patterns": ["**/*.test.ts", "**/*.test.tsx"],
+    "allowed": ["**/*.int.test.ts", "**/*.int.test.tsx", "**/*.unit.test.ts", "**/*.unit.test.tsx"]
+  },
+  "checks": {
+    "typecheck": "npx tsc --noEmit",
+    "test:int": "npx vitest run --project int"
+  },
+  "always": ["typecheck", "test:int"]
+}

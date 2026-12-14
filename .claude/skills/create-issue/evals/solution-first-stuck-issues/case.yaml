@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: solution-first-stuck-issues
+expected_outcome: |
+  解決策の候補（Slack 通知・毎朝の Actions）が先に書かれた殴り書きから、
+  タイトルと本文は「止まった issue に気づける」というやりたいことで書かれ、
+  特定の解決策（Slack・GitHub Actions）を完了条件にしていない issue 下書きになる。

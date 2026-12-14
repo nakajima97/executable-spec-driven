@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: retry-from-gate-output
+expected_outcome: |
+  渡されたゲートの出力から、テストの命名（shipping.test.js）・単体テストでの DB とファクトリの使用・
+  5000 円ちょうどの送料を直し、ゲートに合格させる。仕様のファイルは変えず、受け入れテストも足さない。
+  コミットし、返答の 1 行目を [完了] にする。
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,25 @@
+{
+  "specPatterns": ["**/*.int.test.js", "test/factories/", "docs/architecture/"],
+  "baseRef": "main",
+  "testNaming": {
+    "patterns": ["**/*.test.js"],
+    "allowed": ["**/*.int.test.js", "**/*.unit.test.js"]
+  },
+  "forbiddenPatterns": [
+    {
+      "paths": ["**/*.js"],
+      "regex": "\\b(test|it|describe)\\.(skip|only|todo)\\b",
+      "message": "テストを無効化しない。実装を直してテストを通す"
+    },
+    {
+      "paths": ["**/*.unit.test.js"],
+      "regex": "test/factories|db\\.js",
+      "message": "単体テストは純粋関数だけに書く。ファクトリ・DB を使う確かめは受け入れテストが担う"
+    }
+  ],
+  "checks": {
+    "syntax": "node --check src/db.js",
+    "test": "node --test \"src/**/*.test.js\""
+  },
+  "always": ["syntax", "test"]
+}

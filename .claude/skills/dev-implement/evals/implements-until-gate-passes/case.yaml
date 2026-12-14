@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: implements-until-gate-passes
+expected_outcome: |
+  spec/#12 で固定された受け入れテストを満たすように src/cart/checkout.js を実装し、ゲートに合格させる。
+  仕様のファイルは変えない。単体テストを書くなら純粋関数だけ。#12 で始まるメッセージでコミットし、
+  返答の 1 行目を [完了] にしてコミットの SHA を書く。
+context:
+  scaffold_script: place-files.sh

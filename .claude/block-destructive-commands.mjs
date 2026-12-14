@@ -1,10 +1,14 @@
 #!/usr/bin/env node
-// 破壊的コマンドブロックフック（PreToolUse / Bash 用）
+// 破壊的コマンドブロックフック（PreToolUse / Bash・Edit・Write・MultiEdit・NotebookEdit 用）
 //
 // 役割:
 //   Bash ツールのコマンドを実行前に検査し、破壊的コマンドを決定論的にブロックする。
 //   長コンテキストや作話発生時などモデルの判断品質が低下した状態でも、
 //   モデル自身の判断に依存しないハーネス側のブロック層として機能する。
+//   あわせて、合否の物差しを Claude に触らせない:
+//   - 仕様のタグ（spec/#<issue番号>/<番号>）を打つ・動かす・消す操作は、誰の呼び出しでもブロックする。タグを打つことは人間の承認のため
+//   - .git/ の中のファイルの直接の書き換えは、誰の呼び出しでもブロックする（ref を書き換えてタグを動かせるため）
+//   - dev のサブエージェント（agent_type が dev- で始まる）による .claude/ の下の書き換えをブロックする
 //
 // 検査方式:
 //   コマンド文字列全体への正規表現マッチ。複合コマンド（; && || | サブシェル バッククォート）内の
@@ -21,12 +25,17 @@
 //   - 動作を変更したら `node --test .claude/block-destructive-commands.test.mjs` で回帰確認する
 
 import { readFileSync } from "node:fs";
+import { isAbsolute, join, normalize } from "node:path";
+
+// git のサブコマンドの前に置けるオプション（-C <path> / -c <key=value> / --no-pager など）を許す
+const GIT = "git(?:\\s+(?:-[Cc]\\s+\\S+|--?[\\w-]+(?:=\\S+)?))*\\s+";
 
 // --- 検査ルール一覧（追加・調整はここを変更する） ---
 //
 // category の意味:
 //   forbidden: 回復不能な操作。無条件ブロック
 //   manual:    未コミット作業・追跡外ファイルを破棄しうる操作。ブロックし、ユーザーの手動実行に委ねる
+//   approval:  タグの操作。人間の承認として扱うため、ブロックしてユーザーの手動実行に委ねる
 //
 // pattern はコマンド開始位置（CMD_PREFIX）に続く部分を文字列で書く。
 // 上から順に評価して最初にマッチした 1 件を採用するため、
@@ -88,7 +97,61 @@ const RULES = [
     pattern:
       "git\\s+checkout(?:(?=[^;&|\\n]*\\s--(?:\\s|$))|(?=\\s+\\.(?:[\\s/]|$))|(?=[^;&|\\n]*\\s(?:--force\\b|-[A-Za-z]*f)))",
   },
+  {
+    id: "git-tag-modify",
+    category: "approval",
+    summary: "タグを消す・付け替える・注釈付きで打つ git tag（-d / -f / -a / -s / -m など）",
+    pattern: `${GIT}tag(?=[^;&|\\n]*\\s(?:-[A-Za-z]*[dfasuFm]\\b|--(?:delete|force|annotate|sign|local-user|message|file)\\b))`,
+  },
+  {
+    id: "git-tag-create",
+    category: "approval",
+    summary: "タグを打つ git tag <名前>（一覧の表示 git tag / git tag -l は対象外）",
+    pattern: `${GIT}tag\\s+(?!-)[^\\s;&|]`,
+  },
+  {
+    id: "git-push-tag",
+    category: "approval",
+    summary: "タグを送る・消す git push（--tags / --follow-tags / --mirror / refs/tags/ / spec/ の指定）",
+    pattern: `${GIT}push(?=[^;&|\\n]*(?:\\s--(?:tags|follow-tags|mirror)\\b|refs/tags/|[\\s"':]spec/))`,
+  },
+  {
+    id: "git-ref-tags",
+    category: "approval",
+    summary: "refs/tags/ を書き換える git update-ref / git fetch / git pull",
+    pattern: `${GIT}(?:update-ref|fetch|pull)(?=[^;&|\\n]*refs/tags/)`,
+  },
+  {
+    id: "gh-api-refs",
+    category: "approval",
+    summary: "ref・タグを操作しうる gh api（git/refs・git/tags・git/matching-refs）",
+    pattern: "gh\\s+api(?=[^;&|\\n]*git/(?:refs|tags|matching-refs))",
+  },
+  {
+    id: "gh-release-write",
+    category: "approval",
+    summary: "タグを作る・消しうる gh release create / delete / edit",
+    pattern: "gh\\s+release\\s+(?:create|delete|edit)\\b",
+  },
 ];
+
+// ファイルを書くツールの検査（Bash 以外）。path は解決済みの絶対パス
+const FILE_RULES = [
+  {
+    id: "write-git-dir",
+    category: "approval",
+    summary: ".git/ の中のファイルの直接の書き換え",
+    applies: ({ path }) => /(?:^|\/)\.git(?:\/|$)/.test(path),
+  },
+  {
+    id: "dev-subagent-write-claude-dir",
+    category: "gate",
+    summary: "dev のサブエージェントによる .claude/ の下の書き換え",
+    applies: ({ path, agentType }) => typeof agentType === "string" && agentType.startsWith("dev-") && /(?:^|\/)\.claude\//.test(path),
+  },
+];
+
+const FILE_TOOLS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
 // コマンド開始位置: 行頭・コマンド区切り（; & | サブシェル ( ）・バッククォートの直後。
 // command / sudo / env / xargs（とその短いオプション）のラッパー越しの実行も同一コマンドとみなす。
@@ -110,6 +173,16 @@ const CATEGORY_MESSAGES = {
   manual: [
     "理由: 未コミットの作業や追跡外ファイルを破棄する可能性があるため、Claude からの実行をブロックします。",
     "代替手順: 1. `git status` で現在の状態を確認し、結果と実行したい操作の意図をユーザーに提示する 2. 実行が必要とユーザーが判断した場合、ユーザー自身が手動で実行する",
+    "フラグ・表現・実行経路を変えた再実行を試みないでください。",
+  ],
+  approval: [
+    "理由: 仕様のタグを打つ・動かす・消すことは人間の承認として扱うため、Claude からは実行できません。",
+    "代替手順: 実行したいコマンドをユーザーに示し、ユーザー自身が Claude の外のターミナルで実行するよう依頼してください。",
+    "フラグ・表現・実行経路を変えた再実行を試みないでください。",
+  ],
+  gate: [
+    "理由: .claude/ の下（ゲート・設定・スキル・エージェントの定義・フック・権限の設定）は合否の物差しのため、dev のサブエージェントからは書き換えられません。",
+    "代替手順: 書き換えが必要なら作業を止め、理由を dev に返してください（仕様や判定を変える必要があるなら、ステップ 2 に戻す）。",
     "フラグ・表現・実行経路を変えた再実行を試みないでください。",
   ],
 };
@@ -142,7 +215,7 @@ function findMatchedRule(command) {
  */
 function buildDenyReason(rule) {
   return [
-    `[destructive-command-block] コマンドをブロックしました: ${rule.summary}（ルール: ${rule.id}）`,
+    `[destructive-command-block] 操作をブロックしました: ${rule.summary}（ルール: ${rule.id}）`,
     ...CATEGORY_MESSAGES[rule.category],
   ].join("\n");
 }
@@ -158,11 +231,17 @@ function main() {
     return; // stdin 破損 → fail-open
   }
 
-  if (payload?.tool_name !== "Bash") return;
-  const command = payload?.tool_input?.command;
-  if (typeof command !== "string" || command === "") return;
-
-  const rule = findMatchedRule(command);
+  let rule = null;
+  if (payload?.tool_name === "Bash") {
+    const command = payload?.tool_input?.command;
+    if (typeof command !== "string" || command === "") return;
+    rule = findMatchedRule(command);
+  } else if (FILE_TOOLS.includes(payload?.tool_name)) {
+    const raw = payload?.tool_input?.file_path ?? payload?.tool_input?.notebook_path;
+    if (typeof raw !== "string" || raw === "") return;
+    const path = normalize(isAbsolute(raw) ? raw : join(payload?.cwd ?? process.cwd(), raw));
+    rule = FILE_RULES.find((r) => r.applies({ path, agentType: payload?.agent_type })) ?? null;
+  }
   if (!rule) return; // 何も出力しない → 通常の権限フローへ
 
   const output = {

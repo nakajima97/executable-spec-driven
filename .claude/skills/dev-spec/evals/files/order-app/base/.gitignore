@@ -1,0 +1,5 @@
+node_modules/
+# テスト環境で issue の代わりに使うファイル
+issue.md
+issue-comments/
+.dev-drafts/

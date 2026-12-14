@@ -1,0 +1,40 @@
+# 導入するときは .github/workflows/delete-spec-tag.yml に置く。
+# spec/** をルールセットで保護する場合は、移動と削除を禁止し、GitHub Actions だけを例外（bypass）に入れる。
+# 人間は打つ（作る）だけで、移動も削除もしない。確定し直すときは、消さずに次の番号を打つため
+name: 仕様のタグを消す
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete-spec-tag:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: マージした PR の issue の spec タグをすべて消す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          # ブランチ名は feature/<issue番号>- で始まる（dev がそれ以外のブランチでは動かない）
+          if [[ ! "$HEAD_REF" =~ ^feature/([0-9]+)- ]]; then
+            echo "feature/<issue番号>- で始まるブランチではないので、消すタグはない: $HEAD_REF"
+            exit 0
+          fi
+          issue="${BASH_REMATCH[1]}"
+          # タグは spec/#<issue番号>/<番号>。REST API の URL では # を %23 にする。
+          # matching-refs は前方一致なので、末尾の / を付けて #1 が #10 に当たらないようにする
+          refs=$(gh api "repos/$REPO/git/matching-refs/tags/spec/%23${issue}/" --jq '.[].ref')
+          if [[ -z "$refs" ]]; then
+            echo "タグがないので何もしない: spec/#${issue}/*"
+            exit 0
+          fi
+          while read -r ref; do
+            gh api --method DELETE "repos/$REPO/git/${ref//#/%23}" --silent
+            echo "消した: ${ref#refs/tags/}"
+          done <<< "$refs"
