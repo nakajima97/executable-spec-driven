@@ -2,12 +2,15 @@
 
 実行可能仕様駆動開発で運用するドキュメント群。
 
+`templates/` だけを `install.sh` が導入先に配る。それ以外は、このリポジトリ自身のドキュメントで、導入先には配らない。
+
 ## ディレクトリ・ファイル一覧
 
-| パス | 概要 |
-|---|---|
-| [scripts/](scripts/) | worktree作成用スクリプトの参考実装（Laravel・Sail 前提）。`templates/wt-setup.sh` を書くときの参考にする。 |
-| [templates/](templates/) | 各種ドキュメントのテンプレート。 |
+| パス | 導入先に配るか | 概要 |
+|---|---|---|
+| [templates/](templates/) | 配る（同じパスに置く） | 各種ドキュメントのテンプレート。 |
+| [scripts/](scripts/) | 配らない | worktree作成用スクリプトの参考実装（Laravel・Sail 前提）。`templates/wt-setup.sh` を書くときの参考にする。 |
+| [references.md](references.md) | 配らない | この開発手法を考えるときに参考にしたサイト。 |
 
 
 ## このリポジトリの位置づけ

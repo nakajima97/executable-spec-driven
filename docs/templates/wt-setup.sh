@@ -3,7 +3,7 @@
 # scripts/start-issue.sh が worktree を新しく作ったときだけ、worktree の中で次の形で呼ぶ:
 #   scripts/wt-setup.sh <issue番号> <worktreeのパス>
 # 複数の worktree を並行で動かすので、ポート・DB・コンテナ名は worktree ごとに分ける。
-# 参考実装（Laravel・Sail 前提）: docs/scripts/wt-new.sh
+# 参考実装（Laravel・Sail 前提）: https://github.com/nakajima97/executable-spec-driven/blob/main/docs/scripts/wt-new.sh
 set -euo pipefail
 
 ISSUE_NUM="$1"
