@@ -40,6 +40,20 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 - Node.js（gate.mjs と spec-tag.mjs を動かす）
 - GitHub のリポジトリ設定で auto-merge を許可しておくこと（自動マージで使う）
 
+## CI の設定
+
+`docs/templates/workflows/` のテンプレートを `.github/workflows/` に写して使います。
+
+| テンプレート | 役割 |
+|---|---|
+| `gate.yml` | PR を、仕様のタグの版のゲートで判定する。`feature/{issue番号}-`・`refactor/{issue番号}-` 以外のブランチは対象外として合格にする |
+| `delete-spec-tag.yml` | PR がマージされたら、その issue の仕様のタグを消す |
+
+1. `gate.yml` の「依存を入れる」の前後に、`.claude/gate.config.json` の `checks` のコマンドを動かすための準備（ブラウザ・DB など）を足す
+2. ブランチ保護（またはルールセット）で、main への PR にジョブ「ゲート」の合格を必須にする。自動マージは、このチェックの合格を待ってマージする
+3. タグ `spec/**` をルールセットで保護し、移動と削除を禁止する。例外（bypass）には GitHub Actions だけを入れる（`delete-spec-tag.yml` が消すため）
+4. `.claude/settings.json` の `permissions.deny` に `Edit(.github/workflows/**)` を入れ、Claude にワークフローを書き換えさせない
+
 ## インストール方法
 
 準備中

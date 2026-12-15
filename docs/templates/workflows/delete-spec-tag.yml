@@ -21,12 +21,12 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           REPO: ${{ github.repository }}
         run: |
-          # ブランチ名は feature/<issue番号>- で始まる（dev がそれ以外のブランチでは動かない）
-          if [[ ! "$HEAD_REF" =~ ^feature/([0-9]+)- ]]; then
-            echo "feature/<issue番号>- で始まるブランチではないので、消すタグはない: $HEAD_REF"
+          # /dev は feature/<issue番号>-、/refactor は refactor/<issue番号>- のブランチでだけ動く
+          if [[ ! "$HEAD_REF" =~ ^(feature|refactor)/([0-9]+)- ]]; then
+            echo "feature/<issue番号>- か refactor/<issue番号>- で始まるブランチではないので、消すタグはない: $HEAD_REF"
             exit 0
           fi
-          issue="${BASH_REMATCH[1]}"
+          issue="${BASH_REMATCH[2]}"
           # タグは spec/#<issue番号>/<番号>。REST API の URL では # を %23 にする。
           # matching-refs は前方一致なので、末尾の / を付けて #1 が #10 に当たらないようにする
           refs=$(gh api "repos/$REPO/git/matching-refs/tags/spec/%23${issue}/" --jq '.[].ref')

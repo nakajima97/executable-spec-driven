@@ -15,8 +15,9 @@ export class GateError extends Error {}
 const OUTPUT_TAIL_LINES = 200;
 
 export const CONFIG_PATH = ".claude/gate.config.json";
-// 合否の物差し（ゲート・設定・dev とサブエージェントの定義・フック・権限の設定）。仕様と同じくタグで固定し、変更を改変として扱う。
-// 物差しを書き換えて合格させることを防ぐため。ワイルドカードは使わない（isGatePath が前方一致で判定する）
+// 合否の物差し（ゲート・設定・dev とサブエージェントの定義・フック・権限の設定・CI のワークフロー）。仕様と同じくタグで固定し、変更を改変として扱う。
+// 物差しを書き換えて合格させることを防ぐため。ワークフローを含めるのは、PR では PR 側の版のワークフローが動き、書き換えると CI のゲートを外せるため。
+// ワイルドカードは使わない（isGatePath が前方一致で判定する）
 export const GATE_PATTERNS = [
   ".claude/gate.mjs",
   CONFIG_PATH,
@@ -25,6 +26,7 @@ export const GATE_PATTERNS = [
   ".claude/settings.json",
   ".claude/skills/",
   ".claude/agents/",
+  ".github/workflows/",
 ];
 
 export const isGatePath = (file) => GATE_PATTERNS.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
