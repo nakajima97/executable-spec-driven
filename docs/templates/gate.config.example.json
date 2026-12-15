@@ -1,14 +1,20 @@
 {
   "specPatterns": [
+    "**/presentational/",
+    "src/frontend/src/components/shadcn/",
+    "src/frontend/src/styles/",
+    "src/frontend/src/stories/",
     "**/*.int.test.ts",
-    "**/*.e2e.ts",
+    "**/*.int.test.tsx",
     "**/*.oracle.test.ts",
-    "**/*.stories.tsx",
+    "src/frontend/src/test/helpers/",
+    "src/frontend/src/test/handlers/",
+    "src/frontend/src/test/setup.ts",
+    "src/frontend/.storybook/",
     "drizzle/",
     "docs/er-diagram.md",
     "openapi.yaml",
-    "vitest.config.ts",
-    "playwright.config.ts"
+    "vitest.config.ts"
   ],
   "baseRef": "origin/main",
   "testNaming": {
@@ -31,6 +37,11 @@
       "paths": ["**/*.ts", "**/*.tsx"],
       "regex": "@ts-(ignore|nocheck|expect-error)|eslint-disable",
       "message": "型エラー・lint エラーを抑止しない。原因を直す"
+    },
+    {
+      "paths": ["**/*.unit.test.ts", "**/*.unit.test.tsx"],
+      "regex": "(\\bfrom\\s+|\\bimport\\s*\\(?\\s*)[\"'](msw(/[^\"']*)?|[^\"']*/(test/handlers|factories|db)(/[^\"']*)?)[\"']",
+      "message": "単体テストでファクトリ・DB・API のモックを使わない。使うなら受け入れテスト（*.int.test.ts(x)）にする"
     }
   ],
   "checks": {
@@ -41,14 +52,10 @@
     "test:int": "npx vitest run --project int",
     "test:oracle": "npx vitest run --project oracle",
     "test:storybook": "npx vitest run --project storybook",
-    "e2e:ui": "npx playwright test",
-    "e2e:auth": "npx playwright test --grep @auth",
     "audit": "npm audit --audit-level=high"
   },
   "always": ["typecheck", "lint", "build", "test:unit", "test:int", "test:oracle", "test:storybook"],
   "riskRules": [
-    { "paths": ["src/components/", "src/pages/"], "require": ["e2e:ui"] },
-    { "paths": ["src/auth/"], "require": ["e2e:auth"] },
-    { "paths": ["package.json", "package-lock.json"], "require": ["audit"] }
+    { "paths": ["**/package.json", "**/package-lock.json"], "require": ["audit"] }
   ]
 }
