@@ -1,0 +1,60 @@
+# 導入するときは .github/workflows/gate.yml に置き、ブランチ保護（またはルールセット）でジョブ「ゲート」を必須のチェックにする。
+# /dev・/refactor がローカルで実行するのと同じく、仕様のタグの版の gate.mjs と設定で PR を判定する。
+# 実装するエージェントが作業ツリーの物差しを書き換えても、判定が変わらないようにするため
+# 対象外のブランチでも、ジョブは起動して合格で終える。トリガーで絞ると必須のチェックが報告されず、PR がマージできなくなるため
+name: ゲート
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: ゲート
+    runs-on: ubuntu-latest
+    steps:
+      - name: 対象かを判定する
+        id: target
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # /dev は feature/<issue番号>-、/refactor は refactor/<issue番号>- のブランチでだけ動く
+          if [[ "$HEAD_REF" =~ ^(feature|refactor)/([0-9]+)- ]]; then
+            echo "issue=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "feature/<issue番号>- か refactor/<issue番号>- で始まるブランチではないので、対象外: $HEAD_REF"
+          fi
+
+      # マージ用のコミットではなく PR の head を判定する。ローカルのゲートと同じものを見るため
+      # fetch-depth: 0 で、仕様のタグと baseRef（origin/main）も取得する
+      - uses: actions/checkout@v7
+        if: steps.target.outputs.issue != ''
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        if: steps.target.outputs.issue != ''
+        with:
+          node-version: 24
+
+      # ここに、gate.config.json の checks のコマンドを動かすための準備を足す
+      # 例: Playwright のブラウザ（npx playwright install --with-deps）、DB のサービスコンテナ、環境変数
+      - name: 依存を入れる
+        if: steps.target.outputs.issue != ''
+        run: npm ci
+
+      - name: タグの版のゲートを実行する
+        if: steps.target.outputs.issue != ''
+        env:
+          ISSUE: ${{ steps.target.outputs.issue }}
+        run: |
+          tag=$(git for-each-ref --count=1 --sort=-v:refname --format='%(refname)' "refs/tags/spec/#${ISSUE}")
+          if [[ -z "$tag" ]]; then
+            echo "spec/#${ISSUE}/<番号> のタグがない。仕様が承認されていない（人間がタグを打っていない）ため、不合格にする"
+            exit 1
+          fi
+          git show "${tag}:.claude/gate.mjs" > "$RUNNER_TEMP/gate.mjs"
+          node "$RUNNER_TEMP/gate.mjs" --issue "$ISSUE"
