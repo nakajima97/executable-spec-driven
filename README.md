@@ -10,26 +10,15 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 
 ## ワークフローの使い方
 
+### 開発
+
 1. `/create-issue` skillまたは手動でissueを作成
 2. 壁打ちをして要件を決める
 3. Claude の外のターミナルで `scripts/start-issue.sh {issue番号}` を実行する。ブランチ（`feature/{issue番号}-{名前}`）・worktree・herdr の tab を作り、`/dev {issue番号}` を起動する
 
 `start-issue.sh` を使わない場合は、`feature/{issue番号}-` で始まる名前でブランチを作成して切り替え（例: `feature/28-add-csv-export`）、`/dev {issue番号}` を実行する。
 
-### `scripts/start-issue.sh`
-
-- ブランチ名は、issue のタイトルと本文から `claude -p` で英語のケバブケースの案を作り、Enter で確定する（その場で書き換えてもよい）
-- `feature/{issue番号}-`（リファクタなら `refactor/{issue番号}-`）のブランチや worktree がすでにあれば、作り直さずに使う。中断した `/dev` の再開にも使える
-- worktree は `../{リポジトリ名}-wt/issue-{issue番号}` に作る。作ったときに `scripts/wt-setup.sh` があれば `scripts/wt-setup.sh {issue番号} {worktreeのパス}` を実行する。依存のインストールやポート・DB を worktree ごとに分ける処理は、`docs/templates/wt-setup.sh` を参考に導入先で書く
-- herdr の中で実行すると、issue ごとに tab を作って起動する。herdr の外なら、起動するコマンドを表示する
-- issue 番号を複数渡すと、並行で進める（例: `scripts/start-issue.sh 41 42 43`）
-
-`/dev {issue番号}` skillは中断が可能で再開するときは `/dev {issue番号}` を実行するだけ。  
-`/dev {issue番号}` を実行するとstorybookやOpenAPI仕様書など動作可能なもので仕様を固めていきます。  
-仕様を人が確認して承認すれば後は実装を進めていきます。  
-承認は、`/dev` が示すコマンドで人が仕様のタグ（`spec/#{issue番号}/{番号}`）を打つことです。Claude はタグを操作できないので、Claude の外のターミナルで実行します。  
-
-## リファクタリングの使い方
+### リファクタリング
 
 既存のコードを `docs/coding-standards/` の規約に合わせます。振る舞いを変えないことは、結合テストを変えずにゲートに合格することで確かめます。
 
@@ -50,20 +39,6 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 - jq（`scripts/start-issue.sh`・`scripts/doctor.sh` で使う）
 - herdr（任意。`scripts/start-issue.sh` が issue ごとに tab を作る）
 - GitHub のリポジトリ設定で auto-merge を許可しておくこと（自動マージで使う）
-
-## CI の設定
-
-`docs/templates/workflows/` のテンプレートを `.github/workflows/` に写して使います。
-
-| テンプレート | 役割 |
-|---|---|
-| `gate.yml` | PR を、仕様のタグの版のゲートで判定する。`feature/{issue番号}-`・`refactor/{issue番号}-` 以外のブランチは対象外として合格にする |
-| `delete-spec-tag.yml` | PR がマージされたら、その issue の仕様のタグを消す |
-
-1. `gate.yml` の「依存を入れる」の前後に、`.claude/gate.config.json` の `checks` のコマンドを動かすための準備（ブラウザ・DB など）を足す
-2. ブランチ保護（またはルールセット）で、main への PR にジョブ「ゲート」の合格を必須にする。自動マージは、このチェックの合格を待ってマージする
-3. タグ `spec/**` をルールセットで保護し、移動と削除を禁止する。例外（bypass）には GitHub Actions だけを入れる（`delete-spec-tag.yml` が消すため）
-4. `.claude/settings.json` の `permissions.deny` に `Edit(.github/workflows/**)` を入れ、Claude にワークフローを書き換えさせない
 
 ## インストール方法
 
