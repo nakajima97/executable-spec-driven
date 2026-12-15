@@ -6,7 +6,7 @@
 
 | パス | 概要 |
 |---|---|
-| [scripts/](scripts/) | worktree作成用スクリプトのひな型。コピーしたときに内容はリポジトリに合わせて書き直す。 |
+| [scripts/](scripts/) | worktree作成用スクリプトの参考実装（Laravel・Sail 前提）。`templates/wt-setup.sh` を書くときの参考にする。 |
 | [templates/](templates/) | 各種ドキュメントのテンプレート。 |
 
 
@@ -18,4 +18,4 @@
 
 複数 issue を並列に進める場合、`git worktree` を活用してブランチを物理的に分離する運用が有効。
 
-各プロジェクトでは、自プロジェクトのフレームワークに合わせた `scripts/wt-new.sh` / `scripts/wt-rm.sh` を作る運用を推奨する。
+worktree の作成は `scripts/start-issue.sh` が行う。各プロジェクトでは、`templates/wt-setup.sh` を参考に、自プロジェクトのフレームワークに合わせた `scripts/wt-setup.sh`（依存のインストール、ポート・DB を worktree ごとに分ける処理）を作る運用を推奨する。

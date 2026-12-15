@@ -40,6 +40,15 @@ issue #$ARGUMENTS の規約違反を、振る舞いを変えずに直し、自�
 
 タグ `spec/#$ARGUMENTS/1` を打つことを、人間による「この時点の結合テストで振る舞いを固定する」承認とする。`refactor` とサブエージェントは、タグを打たない・動かさない・消さない（フックがブロックする）。
 
+先に、人間がタグをすでに打っているかを確かめる（`scripts/start-issue.sh` は、複数の issue のタグのコマンドをまとめて人間に実行させてから `/refactor` を起動する）。
+
+- `git fetch --tags` し、`git rev-parse -q --verify "refs/tags/spec/#$ARGUMENTS/1^{commit}"` が成功したら、次をすべて確かめる。すべて満たせば、人間への依頼（下の 3・4）を飛ばして 5 の確認をし、`固定` を記録する。1 つでも満たさなければ、食い違いを見せて止まる
+  - `git status --porcelain` が空
+  - タグが HEAD を指す
+  - `git rev-list --count <baseRef>..HEAD` が 0
+  - HEAD がリモートのブランチにある（`git rev-parse @{u}` が HEAD と同じ）
+- タグがなければ、次の 1 から始める
+
 1. `git status --porcelain` が空かを確かめる。空でなければ止まる
 2. `git fetch` し、`git rev-list --count <baseRef>..HEAD` が 0 でなければ止まる（このブランチ独自のコミットがあると、人間が見ていない変更まで固定されるため）。HEAD が `<baseRef>` より古ければ、`git merge --ff-only <baseRef>` で進める
 3. `git push -u origin HEAD` でブランチを push する
