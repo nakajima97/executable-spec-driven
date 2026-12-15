@@ -32,7 +32,7 @@
       "Read(./.env.*)",
       "Read(**/.env*)",
       "Read(./secrets/**)",
-      "Edit(.github/workflows/*)",
+      "Edit(.github/workflows/**)",
       "Edit(.git/hooks/*)"
     ]
   },

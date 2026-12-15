@@ -70,7 +70,7 @@ issue #$ARGUMENTS を、ステップ 2（仕様確定）からステップ 8（�
 `dev-pr` を起動する前に、一度だけ main を取り込む。
 
 1. `git fetch` し、基準のタグの版の設定（`git show "<タグ>:.claude/gate.config.json"`。`<タグ>` は「ゲートの実行」の 1 で求める）の `baseRef` をマージする。取り込むものがなければ（`git merge-base --is-ancestor <baseRef> HEAD` が成功すれば）、ゲートをやり直さずに `dev-pr` を起動する
-2. コンフリクトしたら、コンフリクトしたファイル（`git diff --name-only --diff-filter=U`）に、`specPatterns`（タグの版の設定）か `.claude/` の下に当たるものがあるかを `git diff --name-only --diff-filter=U -- ':(glob)<パターン>' ... ':(glob).claude/**'` で調べる。あれば `git merge --abort` してステップ 2 に戻る（仕様と合否の物差しを AI に直させないため）。なければ `dev-implement` を起動してコンフリクトを解消させる
+2. コンフリクトしたら、コンフリクトしたファイル（`git diff --name-only --diff-filter=U`）に、`specPatterns`（タグの版の設定）か `.claude/`・`.github/workflows/` の下に当たるものがあるかを `git diff --name-only --diff-filter=U -- ':(glob)<パターン>' ... ':(glob).claude/**' ':(glob).github/workflows/**'` で調べる。あれば `git merge --abort` してステップ 2 に戻る（仕様と合否の物差しを AI に直させないため）。なければ `dev-implement` を起動してコンフリクトを解消させる
 3. もう一度「ゲートの実行」をする（ステップ 5 として記録する）。仕様の改変チェックが不合格ならステップ 2、ほかの不合格ならステップ 4 に戻る
 
 ## 記録

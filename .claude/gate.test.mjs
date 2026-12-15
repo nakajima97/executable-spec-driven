@@ -391,6 +391,22 @@ describe("ゲート自身の保護", () => {
     assert.equal(spawnSync("test", ["-e", join(dir, "ran")]).status, 1);
   });
 
+  test("CI のワークフローの変更を改変として扱い、コマンドを実行しない", () => {
+    const dir = setupRepo({ ...BASE_CONFIG, checks: { ok: "touch ran" } });
+    write(dir, ".github/workflows/gate.yml", "jobs: {}\n");
+    commit(dir, "drop gate job");
+    const { code, out } = gate(dir);
+    assert.equal(code, 1);
+    assert.match(out, /- \.github\/workflows\/gate\.yml/);
+    assert.equal(spawnSync("test", ["-e", join(dir, "ran")]).status, 1);
+  });
+
+  test("main だけが変えたワークフローは、改変として扱わない", () => {
+    const dir = setupRepo();
+    mergeMain(dir, () => write(dir, ".github/workflows/gate.yml", "name: gate\n"));
+    assert.equal(gate(dir).code, 0);
+  });
+
   test("main だけが変えた設定は、改変として扱わない", () => {
     const dir = setupRepo();
     mergeMain(dir, () => write(dir, ".claude/gate.config.json", JSON.stringify({ ...BASE_CONFIG, checks: { ok: "true", lint: "true" } })));
