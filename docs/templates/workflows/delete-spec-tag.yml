@@ -1,4 +1,3 @@
-# 導入するときは .github/workflows/delete-spec-tag.yml に置く。
 # spec/** をルールセットで保護する場合は、移動と削除を禁止し、GitHub Actions だけを例外（bypass）に入れる。
 # 人間は打つ（作る）だけで、移動も削除もしない。確定し直すときは、消さずに次の番号を打つため
 name: 仕様のタグを消す

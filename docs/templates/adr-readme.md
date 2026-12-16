@@ -1,10 +1,10 @@
 # Architecture Decision Records (ADR)
 
-<!-- このファイルは docs/adr/README.md のひな型。プロジェクトに docs/adr/ を作るときに README.md としてコピーし、<…> を埋める -->
+<!-- 導入するときに: <…> を埋め、このコメントを消す -->
 
 <プロジェクト名> の設計判断を記録した ADR の作成方針・Status 運用ルールと、ADR の[一覧](#一覧)。
 
-ADR を新規作成する・直す前に「[ADR の作成方針](#adr-の作成方針)」を確認すること。書き終えた後は [.claude/rules/adr.md](../../.claude/rules/adr.md) のチェックリストと照合する。新規作成は [docs/templates/adr-template.md](../templates/adr-template.md) を `docs/adr/NNNN-short-kebab-title.md` としてコピーして行う（命名は「[ファイル命名](#ファイル命名)」）。
+ADR を新規作成する・直す前に「[ADR の作成方針](#adr-の作成方針)」を確認すること。書き終えた後は [.claude/rules/adr.md](../../.claude/rules/adr.md) のチェックリストと照合する。新規作成は [docs/adr/template.md](template.md) を `docs/adr/NNNN-short-kebab-title.md` としてコピーして行う（命名は「[ファイル命名](#ファイル命名)」）。
 
 ## ADR の作成方針
 

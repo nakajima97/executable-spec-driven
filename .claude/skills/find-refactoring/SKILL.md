@@ -15,7 +15,7 @@ disable-model-invocation: true
 
 次のどれかが欠けていたら、何が足りないかを示して止まる。
 
-1. `docs/coding-standards/` に規約のファイル（`*.md`）がある。書き方は `docs/templates/coding-standards/README.md`
+1. `docs/coding-standards/` に、`README.md` 以外の規約のファイル（`*.md`）がある。`README.md` は書き方の説明で、規約ではない
 2. `.claude/gate.config.json` の `checks` に `coverage:int` がある。結合テストをカバレッジ付きで実行し、LCOV 形式の結果を `coverage/lcov.info` に出力するコマンドにする。コマンドは言語・テストのツールごとに違うので、プロジェクトで設定してもらう（例: `npx vitest run --project int --coverage.enabled --coverage.reporter=lcov --coverage.reportsDirectory=coverage`）
 3. 作業ツリーに変更がない（`git status --porcelain` が空）。issue に書く行番号を、コミットされたコードと一致させるため
 
@@ -25,7 +25,7 @@ disable-model-invocation: true
 
 ## 1. 規約を読む
 
-`docs/coding-standards/` の規約のファイルをすべて読み、規約の見出しを「`<ファイルのパス>#<見出し>`」の形で一覧にする。issue はこの形で規約を指す。
+`docs/coding-standards/` の規約のファイル（`README.md` を除く）をすべて読み、規約の見出しを「`<ファイルのパス>#<見出し>`」の形で一覧にする。issue はこの形で規約を指す。
 
 ## 2. 対象を決める
 

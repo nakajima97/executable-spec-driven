@@ -24,7 +24,7 @@ for n in "$@"; do
 done
 
 for cmd in git gh jq; do
-  command -v "$cmd" >/dev/null || die "$cmd が見つかりません（scripts/doctor.sh で確かめてください）"
+  command -v "$cmd" >/dev/null || die "$cmd が見つかりません"
 done
 
 # worktree の中から実行しても、本体のリポジトリを基準にする

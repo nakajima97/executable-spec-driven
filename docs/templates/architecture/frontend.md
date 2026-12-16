@@ -2,7 +2,7 @@
 
 <!--
 導入するときに:
-- このファイルを docs/architecture/frontend.md に置き、プロジェクトに合わせて直す
+- プロジェクトに合わせて直す
 - [仕様: …] を付けた場所は、.claude/gate.config.json の specPatterns にも入れる。ずれると保護されない
 - docs/architecture/ を CODEOWNERS に入れる（例: `/docs/architecture/ @<owner>`）。仕様の置き場所が変わるので、人間の承認なしには変えられないようにする
 - プロジェクトにない役割は、末尾の一覧に「なし」と書く

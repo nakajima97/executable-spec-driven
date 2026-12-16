@@ -22,7 +22,7 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 
 既存のコードを `docs/coding-standards/` の規約に合わせます。振る舞いを変えないことは、結合テストを変えずにゲートに合格することで確かめます。
 
-1. `docs/templates/coding-standards/README.md` を参考に、`docs/coding-standards/` に規約を書く
+1. `docs/coding-standards/README.md` の書き方に従って、`docs/coding-standards/` に規約を書く
 2. `.claude/gate.config.json` の `checks` に `coverage:int` を追加する。結合テストをカバレッジ付きで実行し、LCOV 形式の結果を `coverage/lcov.info` に出力するコマンドにする
 3. `/find-refactoring [対象を絞る記述]` で、規約に従っていない箇所を調べ、規約ごとに issue を起票する。引数がなければ全ファイルを調べる。結合テストが通っていない箇所は起票せず、見送りとして報告する
 4. Claude の外のターミナルで `scripts/start-issue.sh {issue番号}...` を実行する。ラベル `refactor` の issue は、`refactor/{issue番号}-{名前}` のブランチを main から作る。複数の番号を渡すと、結合テストを固定するタグ（`spec/#{issue番号}/1`）を打つコマンドがまとめて示されるので、実行してから Enter を押す。その後、issue ごとに `/refactor {issue番号}` が起動し、修正・ゲート・レビュー・PR の作成・自動マージの予約まで並行で進む
@@ -36,7 +36,7 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 - Claude Code
 - 認証済みの gh CLI（issue へのコメント、PR、自動マージで使う）
 - Node.js（gate.mjs と spec-tag.mjs を動かす）
-- jq（`scripts/start-issue.sh`・`scripts/doctor.sh` で使う）
+- jq（`scripts/start-issue.sh` で使う）
 - herdr（任意。`scripts/start-issue.sh` が issue ごとに tab を作る）
 - GitHub のリポジトリ設定で auto-merge を許可しておくこと（自動マージで使う）
 
@@ -50,8 +50,12 @@ git clone https://github.com/nakajima97/executable-spec-driven.git
 ./executable-spec-driven/install.sh <ref>    # tag などで版を指定する
 ```
 
-- skills・agents・フック・ゲートのスクリプト・`scripts/start-issue.sh`・`scripts/doctor.sh`・issue と PR のテンプレート・`docs/templates/` を置く。すでにあれば上書きする（もう一度実行すると最新になる）
-- プロジェクトに合わせて直すファイル（`.claude/settings.json`・`.claude/rules/`・`CLAUDE.md`・`.claude/gate.config.json`・`.claude/skills/verify-app/SKILL.md`・`docs/architecture/`・`.github/workflows/` のゲート・`scripts/wt-setup.sh`）は、なければ `docs/templates/` から置き、あれば上書きしない
-- 最後に `scripts/doctor.sh` で足りないものを一覧にし、clone を消す。失敗したときは clone を残す
-
-`scripts/doctor.sh` は、導入した後も何度でも実行できる。ローカルのツール、テンプレートのまま直していないファイル、`.claude/settings.json` に要る項目、GitHub の設定（auto-merge の許可・`spec/**` タグのルールセット・ゲートの必須チェック）を確かめ、足りないものと、その直し方を一覧にする。
+1. git・gh・node・jq があるか、gh が認証済みか、導入先が git のリポジトリのルートかを確かめる。足りなければ何も置かずに止まる
+2. skills・agents・フック・ゲートのスクリプト・`scripts/start-issue.sh`・issue と PR のテンプレートを置く。すでにあれば上書きする（もう一度実行すると最新になる）
+3. プロジェクトに合わせて書き換えるファイルを、なければテンプレートの状態で置く。すでにあれば上書きしない
+   - `.claude/settings.json`・`.claude/gate.config.json`・`.claude/skills/verify-app/SKILL.md`・`.claude/rules/`・`CLAUDE.md`
+   - `docs/architecture/frontend.md`・`docs/architecture/backend.md`・`docs/adr/README.md`・`docs/adr/template.md`・`docs/coding-standards/README.md`・`docs/er-diagram.md`
+   - `.github/workflows/gate.yml`・`.github/workflows/delete-spec-tag.yml`・`scripts/wt-setup.sh`
+4. すでにあった `.claude/settings.json` に、足りないフック（`block-destructive-commands.mjs`）と `permissions.deny` を足す。すでにあった `CLAUDE.md` にセキュリティ・信頼境界ルールがなければ、末尾に足す
+5. 確認（y/N）のうえで、GitHub のリポジトリに auto-merge の許可と、タグ `spec/**` の移動と削除を禁止するルールセットを設定する。設定できなかったときは理由を表示して先に進む。ブランチのルールセット（ゲートを必須のチェックにする）は設定しない
+6. 置いたもの・足したもの・できなかったことを表示し、clone を消す。途中で止まったときは clone を残す

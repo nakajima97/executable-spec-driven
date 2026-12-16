@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 導入するときは scripts/wt-setup.sh に置き、プロジェクトに合わせて書き換える。
+# プロジェクトに合わせて書き換える。
 # scripts/start-issue.sh が worktree を新しく作ったときだけ、worktree の中で次の形で呼ぶ:
 #   scripts/wt-setup.sh <issue番号> <worktreeのパス>
 # 複数の worktree を並行で動かすので、ポート・DB・コンテナ名は worktree ごとに分ける。
