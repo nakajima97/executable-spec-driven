@@ -2,7 +2,7 @@
 
 <!--
 導入するときに:
-- このディレクトリを docs/coding-standards/ に置き、プロジェクトの規約を書く
+- このディレクトリにプロジェクトの規約を書く。この README.md は書き方の説明なので、`/find-refactoring` は規約として扱わない
 - `/find-refactoring` は、このディレクトリの規約に従っていないコードを探し、規約ごとに issue を起票する
 - docs/coding-standards/ を CODEOWNERS に入れる（例: `/docs/coding-standards/ @<owner>`）。規約が変わると起票される issue が変わるので、人間の承認なしには変えられないようにする
 -->

@@ -5,7 +5,7 @@ paths: ["docs/adr/**"]
 
 # ADR を書く・直すときのルール
 
-ADR を新規作成する・既存の ADR を直すときは、書く前に [docs/adr/README.md の「ADR の作成方針」](../../docs/adr/README.md#adr-の作成方針)と「[Status 運用ルール](../../docs/adr/README.md#status-運用ルール)」を読む（`docs/adr/README.md` が無いプロジェクトでは、ひな型の [docs/templates/adr-readme.md](../../docs/templates/adr-readme.md) をコピーして作る）。
+ADR を新規作成する・既存の ADR を直すときは、書く前に [docs/adr/README.md の「ADR の作成方針」](../../docs/adr/README.md#adr-の作成方針)と「[Status 運用ルール](../../docs/adr/README.md#status-運用ルール)」を読む。
 
 ## チェックリスト
 

@@ -2,7 +2,7 @@
 
 ## Status
 Proposed | Accepted | Deprecated | Superseded | On Hold
-<!-- 各値の意味・遷移条件は docs/adr/README.md の「Status 運用ルール」節を参照（ひな型: docs/templates/adr-readme.md） -->
+<!-- 各値の意味・遷移条件は docs/adr/README.md の「Status 運用ルール」節を参照 -->
 
 ## メタ情報
 - 作成日: YYYY-MM-DD

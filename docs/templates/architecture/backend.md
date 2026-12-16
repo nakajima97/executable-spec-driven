@@ -2,7 +2,7 @@
 
 <!--
 導入するときに:
-- このファイルを docs/architecture/backend.md に置き、プロジェクトの構成を書く。バックエンドは規模・フレームワーク・デプロイ先で構成が変わるので、決め打ちにしない
+- プロジェクトの構成を書く。バックエンドは規模・フレームワーク・デプロイ先で構成が変わるので、決め打ちにしない
 - 仕様の役割の置き場所に [仕様: …] を付ける（例: `openapi.yaml  # [仕様: API 契約]`）。同じ場所を .claude/gate.config.json の specPatterns にも入れる。ずれると保護されない
 - docs/architecture/ を CODEOWNERS に入れる（例: `/docs/architecture/ @<owner>`）
 - プロジェクトにない役割は、末尾の一覧に「なし」と書く
