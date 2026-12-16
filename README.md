@@ -36,7 +36,7 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 - Claude Code
 - 認証済みの gh CLI（issue へのコメント、PR、自動マージで使う）
 - Node.js（gate.mjs と spec-tag.mjs を動かす）
-- jq（`scripts/start-issue.sh`・`scripts/doctor.sh` で使う）
+- jq（`scripts/start-issue.sh` で使う）
 - herdr（任意。`scripts/start-issue.sh` が issue ごとに tab を作る）
 - GitHub のリポジトリ設定で auto-merge を許可しておくこと（自動マージで使う）
 
@@ -50,8 +50,6 @@ git clone https://github.com/nakajima97/executable-spec-driven.git
 ./executable-spec-driven/install.sh <ref>    # tag などで版を指定する
 ```
 
-- skills・agents・フック・ゲートのスクリプト・`scripts/start-issue.sh`・`scripts/doctor.sh`・issue と PR のテンプレート・`docs/templates/` を置く。すでにあれば上書きする（もう一度実行すると最新になる）
+- skills・agents・フック・ゲートのスクリプト・`scripts/start-issue.sh`・issue と PR のテンプレート・`docs/templates/` を置く。すでにあれば上書きする（もう一度実行すると最新になる）
 - `.claude/settings.json`・`.claude/rules/`・`CLAUDE.md` は、なければ置き、あれば上書きしない
-- 最後に `scripts/doctor.sh` で足りないものを一覧にし、clone を消す。失敗したときは clone を残す
-
-`scripts/doctor.sh` は、導入した後も何度でも実行できる。ローカルのツール、`docs/templates/` から作るファイル、`.claude/settings.json` に要る項目、GitHub の設定（auto-merge の許可・`spec/**` タグのルールセット・ゲートの必須チェック）を確かめ、足りないものを一覧にする。
+- 最後に clone を消す。失敗したときは clone を残す

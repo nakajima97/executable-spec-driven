@@ -67,10 +67,10 @@ main() {
   copy_tree \
     .claude/agents .claude/skills \
     .claude/block-destructive-commands.mjs .claude/gate.mjs .claude/spec-tag.mjs \
-    scripts/start-issue.sh scripts/doctor.sh \
+    scripts/start-issue.sh \
     .github/ISSUE_TEMPLATE .github/pull_request_template.md \
     docs/templates
-  chmod +x "$TARGET/scripts/start-issue.sh" "$TARGET/scripts/doctor.sh"
+  chmod +x "$TARGET/scripts/start-issue.sh"
 
   info "導入先が書き換えるファイルは、なければ置く"
   copy_if_absent .claude/settings.json docs/templates/settings.json || true
@@ -84,11 +84,8 @@ main() {
     echo "---- ここまで ----"
   fi
 
-  info "足りないものを確かめる"
-  (cd "$TARGET" && bash scripts/doctor.sh) || true
-
   echo
-  info "置き終わりました。NG の項目は README の手順で設定し、scripts/doctor.sh で確かめ直してください"
+  info "置き終わりました"
 
   if is_own_clone && [[ "$SRC" != "$TARGET" ]]; then
     info "clone を消す: $SRC"
