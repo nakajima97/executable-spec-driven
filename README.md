@@ -51,7 +51,7 @@ git clone https://github.com/nakajima97/executable-spec-driven.git
 ```
 
 - skills・agents・フック・ゲートのスクリプト・`scripts/start-issue.sh`・`scripts/doctor.sh`・issue と PR のテンプレート・`docs/templates/` を置く。すでにあれば上書きする（もう一度実行すると最新になる）
-- `.claude/settings.json`・`.claude/rules/`・`CLAUDE.md` は、なければ置き、あれば上書きしない
+- プロジェクトに合わせて直すファイル（`.claude/settings.json`・`.claude/rules/`・`CLAUDE.md`・`.claude/gate.config.json`・`.claude/skills/verify-app/SKILL.md`・`docs/architecture/`・`.github/workflows/` のゲート・`scripts/wt-setup.sh`）は、なければ `docs/templates/` から置き、あれば上書きしない
 - 最後に `scripts/doctor.sh` で足りないものを一覧にし、clone を消す。失敗したときは clone を残す
 
-`scripts/doctor.sh` は、導入した後も何度でも実行できる。ローカルのツール、`docs/templates/` から作るファイル、`.claude/settings.json` に要る項目、GitHub の設定（auto-merge の許可・`spec/**` タグのルールセット・ゲートの必須チェック）を確かめ、足りないものを一覧にする。
+`scripts/doctor.sh` は、導入した後も何度でも実行できる。ローカルのツール、テンプレートのまま直していないファイル、`.claude/settings.json` に要る項目、GitHub の設定（auto-merge の許可・`spec/**` タグのルールセット・ゲートの必須チェック）を確かめ、足りないものと、その直し方を一覧にする。

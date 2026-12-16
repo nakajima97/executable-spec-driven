@@ -28,26 +28,45 @@ if has herdr; then ok "herdr"; else warn "herdr がない（start-issue.sh は t
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { ng "git のリポジトリの中で実行していない"; echo; echo "NG: $ng_count 件・警告: $warn_count 件"; exit 1; }
 
 section "リポジトリのファイル"
-check_file() {
-  local path="$1" hint="$2"
-  if [[ -f "$ROOT/$path" ]]; then ok "$path"; else ng "$path がない（$hint）"; fi
+# 導入先が直す前提のテンプレートは、置かれているだけでは OK にしない
+template_unfilled() {
+  local path="$1" template="$2" marker="$3"
+  if [[ -n "$marker" ]]; then
+    grep -qF -- "$marker" "$ROOT/$path"
+  else
+    [[ -f "$ROOT/$template" ]] && cmp -s "$ROOT/$path" "$ROOT/$template"
+  fi
 }
-check_file .claude/gate.config.json "docs/templates/gate.config.example.json から作る"
-check_file .claude/skills/verify-app/SKILL.md "docs/templates/verify-app/SKILL.md から作る"
-check_file docs/architecture/frontend.md "docs/templates/architecture/ から作る"
-check_file docs/architecture/backend.md "docs/templates/architecture/ から作る"
-check_file .github/workflows/gate.yml "docs/templates/workflows/ から写す"
-check_file .github/workflows/delete-spec-tag.yml "docs/templates/workflows/ から写す"
-if [[ -f "$ROOT/scripts/wt-setup.sh" ]]; then
-  ok "scripts/wt-setup.sh"
-else
-  warn "scripts/wt-setup.sh がない（start-issue.sh が worktree を作った後の準備をしない。docs/templates/wt-setup.sh から作る）"
-fi
+check_template() {
+  local level="$1" path="$2" template="$3" marker="$4" todo="$5"
+  if [[ ! -f "$ROOT/$path" ]]; then
+    "$level" "$path がない
+          → mkdir -p $(dirname "$path") && cp $template $path"
+  elif [[ -n "$todo" ]] && template_unfilled "$path" "$template" "$marker"; then
+    "$level" "$path がテンプレートのまま
+          → $todo"
+  else
+    ok "$path"
+  fi
+}
+check_template ng .claude/gate.config.json docs/templates/gate.config.example.json "" \
+  "specPatterns を docs/architecture/ の [仕様: …] の置き場所に、checks をプロジェクトのコマンドに合わせる"
+check_template ng .claude/skills/verify-app/SKILL.md docs/templates/verify-app/SKILL.md "導入するときに:" \
+  "<...> を、実際に一度動かして確かめた手順で埋め、冒頭の「導入するときに」のコメントを消す"
+check_template ng docs/architecture/frontend.md docs/templates/architecture/frontend.md "導入するときに:" \
+  "構成をプロジェクトに合わせて直し、冒頭の「導入するときに」のコメントを消す"
+check_template ng docs/architecture/backend.md docs/templates/architecture/backend.md "導入するときに:" \
+  "<...> をプロジェクトの構成で埋め、冒頭の「導入するときに」のコメントを消す"
+check_template ng .github/workflows/gate.yml docs/templates/workflows/gate.yml "" ""
+check_template ng .github/workflows/delete-spec-tag.yml docs/templates/workflows/delete-spec-tag.yml "" ""
+check_template warn scripts/wt-setup.sh docs/templates/wt-setup.sh "の準備は未設定です" \
+  "worktree ごとの準備（依存・ポート・DB）を書く。準備が要らなければ、最後の「未設定です」の echo を消す"
 
 section ".claude/settings.json"
 SETTINGS="$ROOT/.claude/settings.json"
 if [[ ! -f "$SETTINGS" ]]; then
-  ng ".claude/settings.json がない"
+  ng ".claude/settings.json がない
+          → mkdir -p .claude && cp docs/templates/settings.json .claude/settings.json"
 elif ! jq empty "$SETTINGS" 2>/dev/null; then
   ng ".claude/settings.json が JSON として読めない"
 else
@@ -60,7 +79,8 @@ else
   if jq -e '.permissions.deny // [] | index("Edit(.github/workflows/**)")' "$SETTINGS" >/dev/null; then
     ok "permissions.deny に Edit(.github/workflows/**) がある"
   else
-    ng "permissions.deny に \"Edit(.github/workflows/**)\" がない"
+    ng "permissions.deny に \"Edit(.github/workflows/**)\" がない
+          → .claude/settings.json の permissions.deny に足す"
   fi
 fi
 
@@ -70,14 +90,16 @@ if ! has gh || ! gh auth status >/dev/null 2>&1; then
 else
   repo_json="$(gh repo view --json nameWithOwner,defaultBranchRef 2>/dev/null)"
   if [[ -z "$repo_json" ]]; then
-    ng "GitHub のリポジトリを特定できない（origin を確かめる）"
+    ng "GitHub のリポジトリを特定できない（origin がない）
+          → コミットしてから gh repo create <名前> --private --source=. --push で作って push し、doctor.sh を実行し直す"
   else
     repo="$(jq -r .nameWithOwner <<<"$repo_json")"
     default_branch="$(jq -r .defaultBranchRef.name <<<"$repo_json")"
 
     case "$(gh api "repos/$repo" --jq .allow_auto_merge 2>/dev/null)" in
       true) ok "auto-merge が許可されている" ;;
-      false) ng "auto-merge が許可されていない（Settings → General → Allow auto-merge）" ;;
+      false) ng "auto-merge が許可されていない
+          → gh repo edit --enable-auto-merge（または Settings → General → Allow auto-merge）" ;;
       *) warn "auto-merge の許可を確かめられない（リポジトリの管理権限が要る）" ;;
     esac
 
@@ -101,7 +123,8 @@ else
       if $protected; then
         ok "タグ spec/** がルールセットで移動と削除から守られている"
       else
-        ng "タグ spec/** の移動と削除を禁止するルールセットがない（bypass には GitHub Actions だけを入れる）"
+        ng "タグ spec/** の移動と削除を禁止するルールセットがない
+          → Settings → Rules → Rulesets → New tag ruleset で、対象を spec/**、ルールを Restrict updates と Restrict deletions にし、bypass には GitHub Actions だけを入れる"
       fi
     fi
 
@@ -116,7 +139,8 @@ else
     if grep -qx "ゲート" <<<"$required"; then
       ok "$default_branch への PR で、チェック「ゲート」が必須になっている"
     else
-      ng "$default_branch への PR で、チェック「ゲート」が必須になっていない（ブランチ保護かルールセットで設定する）"
+      ng "$default_branch への PR で、チェック「ゲート」が必須になっていない
+          → Settings → Rules → Rulesets → New branch ruleset で、対象を $default_branch、ルールを Require status checks to pass にし、チェック「ゲート」を足す"
     fi
   fi
 fi

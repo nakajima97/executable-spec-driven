@@ -74,6 +74,13 @@ main() {
 
   info "導入先が書き換えるファイルは、なければ置く"
   copy_if_absent .claude/settings.json docs/templates/settings.json || true
+  copy_if_absent .claude/gate.config.json docs/templates/gate.config.example.json || true
+  copy_if_absent .claude/skills/verify-app/SKILL.md docs/templates/verify-app/SKILL.md || true
+  copy_if_absent docs/architecture/frontend.md docs/templates/architecture/frontend.md || true
+  copy_if_absent docs/architecture/backend.md docs/templates/architecture/backend.md || true
+  copy_if_absent .github/workflows/gate.yml docs/templates/workflows/gate.yml || true
+  copy_if_absent .github/workflows/delete-spec-tag.yml docs/templates/workflows/delete-spec-tag.yml || true
+  copy_if_absent scripts/wt-setup.sh docs/templates/wt-setup.sh && chmod +x "$TARGET/scripts/wt-setup.sh" || true
   for rule in "$SRC"/.claude/rules/*.md; do
     copy_if_absent ".claude/rules/$(basename "$rule")" || true
   done
@@ -88,7 +95,7 @@ main() {
   (cd "$TARGET" && bash scripts/doctor.sh) || true
 
   echo
-  info "置き終わりました。NG の項目は README の手順で設定し、scripts/doctor.sh で確かめ直してください"
+  info "置き終わりました。NG・警告の項目は各行の「→」のとおりに直し、scripts/doctor.sh で確かめ直してください"
 
   if is_own_clone && [[ "$SRC" != "$TARGET" ]]; then
     info "clone を消す: $SRC"
