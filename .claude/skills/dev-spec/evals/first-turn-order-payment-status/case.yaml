@@ -2,7 +2,8 @@ schema_version: "1.1"
 name: first-turn-order-payment-status
 expected_outcome: |
   初回の起動で、途中で質問せずに仕様のファイル（openapi.yaml・presentational・stories）をまとめて作り、
-  返答の 1 行目を [人間へ] にして、作ったファイル・受け入れテストのシナリオ（文章）・自分で決めたこと・
-  仕様にしなかった種類をまとめて見せる。テストのコードや実装のロジックは書かない。
+  返答の 1 行目を [人間へ] にして、見る場所（story のタイトル・API 契約）・見ても分からない振る舞い・
+  自分で決めたこと・本文のファイルのパスを短く見せる。ファイルの一覧や仕様にしなかった種類は本文のファイルにだけ書く。
+  テストのコードや実装のロジックは書かない。
 context:
   scaffold_script: place-files.sh
