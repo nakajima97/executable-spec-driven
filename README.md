@@ -25,20 +25,25 @@ GitHub Issueを起点に、要件定義 → 実装準備 → 実装まで一貫�
 1. `docs/coding-standards/README.md` の書き方に従って、`docs/coding-standards/` に規約を書く
 2. `.claude/gate.config.json` の `checks` に `coverage:int` を追加する。結合テストをカバレッジ付きで実行し、LCOV 形式の結果を `coverage/lcov.info` に出力するコマンドにする
 3. `/find-refactoring [対象を絞る記述]` で、規約に従っていない箇所を調べ、規約ごとに issue を起票する。引数がなければ全ファイルを調べる。結合テストが通っていない箇所は起票せず、見送りとして報告する
-4. Claude の外のターミナルで `scripts/start-issue.sh {issue番号}...` を実行する。ラベル `refactor` の issue は、`refactor/{issue番号}-{名前}` のブランチを main から作る。複数の番号を渡すと、結合テストを固定するタグ（`spec/#{issue番号}/1`）を打つコマンドがまとめて示されるので、実行してから Enter を押す。その後、issue ごとに `/refactor {issue番号}` が起動し、修正・ゲート・レビュー・PR の作成・自動マージの予約まで並行で進む
+4. Claude の外のターミナルで `scripts/start-issue.sh {issue番号}...` を実行する。ラベル `refactor` の issue は、`refactor/{issue番号}-{名前}` のブランチを main から作る。複数の番号を渡すと、結合テストを固定するタグ（`spec/#{issue番号}/1`）を打つコマンドがまとめて示されるので、実行してから Enter を押す。その後、issue ごとに `/refactor {issue番号}` が起動し、修正・ゲート・レビュー・PR の作成・マージまで並行で進む
 
 `start-issue.sh` を使わない場合は、`refactor/{issue番号}-` で始まる名前のブランチを main から作り（例: `refactor/42-boolean-naming`）、`/refactor {issue番号}` で修正を始める。最初に、タグを打つコマンドが示されるので、Claude の外のターミナルで実行する。
 
 `/refactor {issue番号}` も中断が可能で、再開するときは同じコマンドを実行するだけです。
 
+### マージ
+
+`/dev`・`/refactor` は、PR を `.claude/merge-pr.mjs` でマージします。CI のゲート（`.github/workflows/gate.yml`）を走り直させ、合格して PR の head が変わっていなければ squash でマージし、不合格なら止まります。Claude が `gh pr merge` を直接実行することは、フックがブロックします。
+
+ブランチ保護やルールセットでゲートを必須のチェックにできない（private リポジトリで、プランが対応していないなど）場合も、Claude によるマージは止まります。ただし、人間が GitHub の画面からマージすることは止められません。
+
 ## 前提として必要なもの
 
 - Claude Code
-- 認証済みの gh CLI（issue へのコメント、PR、自動マージで使う）
-- Node.js（gate.mjs と spec-tag.mjs を動かす）
+- 認証済みの gh CLI（issue へのコメント、PR、CI の再実行、マージで使う）
+- Node.js（gate.mjs・spec-tag.mjs・merge-pr.mjs を動かす）
 - jq（`scripts/start-issue.sh` で使う）
 - herdr（任意。`scripts/start-issue.sh` が issue ごとに tab を作る）
-- GitHub のリポジトリ設定で auto-merge を許可しておくこと（自動マージで使う）
 
 ## インストール方法
 
@@ -57,5 +62,5 @@ git clone https://github.com/nakajima97/executable-spec-driven.git
    - `docs/architecture/frontend.md`・`docs/architecture/backend.md`・`docs/adr/README.md`・`docs/adr/template.md`・`docs/coding-standards/README.md`・`docs/er-diagram.md`
    - `.github/workflows/gate.yml`・`.github/workflows/delete-spec-tag.yml`・`scripts/wt-setup.sh`
 4. すでにあった `.claude/settings.json` に、足りないフック（`block-destructive-commands.mjs`）と `permissions.deny` を足す。すでにあった `CLAUDE.md` にセキュリティ・信頼境界ルールがなければ、末尾に足す
-5. 確認（y/N）のうえで、GitHub のリポジトリに auto-merge の許可と、タグ `spec/**` の移動と削除を禁止するルールセットを設定する。設定できなかったときは理由を表示して先に進む。ブランチのルールセット（ゲートを必須のチェックにする）は設定しない
+5. 確認（y/N）のうえで、GitHub のリポジトリに、タグ `spec/**` の移動と削除を禁止するルールセットを設定する。設定できなかったときは理由を表示して先に進む。ブランチのルールセット（ゲートを必須のチェックにする）は設定しない
 6. 置いたもの・足したもの・できなかったことを表示し、clone を消す。途中で止まったときは clone を残す

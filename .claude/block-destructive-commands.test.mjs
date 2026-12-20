@@ -112,6 +112,13 @@ const BLOCKED_CASES = [
   ["gh api repos/o/r/git/refs -f ref=refs/tags/spec/#1/1 -f sha=abc", "gh-api-refs"],
   ["gh release create v1", "gh-release-write"],
   ["echo ok && git tag spec/#1/1", "git-tag-create"],
+  ["gh pr merge 4 --auto --squash", "gh-pr-merge"],
+  ["gh pr merge 4 --squash --match-head-commit abc", "gh-pr-merge"],
+  ["gh pr merge", "gh-pr-merge"],
+  ["git push && gh pr merge 4 --squash", "gh-pr-merge"],
+  ["gh api -X PUT repos/o/r/pulls/4/merge -f merge_method=squash", "gh-api-merge"],
+  ["gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'", "gh-api-merge"],
+  ["gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'", "gh-api-merge"],
 ];
 
 // --- 通過するべきコマンド ---
@@ -148,6 +155,11 @@ const ALLOWED_CASES = [
   "git fetch",
   "git push -u origin feature/1-login",
   "git log --tags --oneline",
+  // マージの経路と、PR の読み取りは通す
+  "node .claude/merge-pr.mjs --issue 2 --pr 4",
+  "gh pr view 4 --json state",
+  "gh pr checks 4",
+  "gh api repos/o/r/pulls/4",
 ];
 
 test("破壊的コマンドは deny され、理由と代替手順が返る", () => {
@@ -232,6 +244,11 @@ test("NotebookEdit は notebook_path で判定する", () => {
 test("approval カテゴリの理由には、人間の承認として扱うことが含まれる", () => {
   const reason = checkCommand("git push --tags");
   assert.ok(reason.includes("人間の承認"), reason);
+});
+
+test("merge カテゴリの理由には、merge-pr.mjs を使う手順が含まれる", () => {
+  const reason = checkCommand("gh pr merge 4 --auto --squash");
+  assert.ok(reason.includes("node .claude/merge-pr.mjs --issue <issue番号> --pr <PR番号>"), reason);
 });
 
 test("入力異常時は fail-open（exit 0・出力なし）", () => {

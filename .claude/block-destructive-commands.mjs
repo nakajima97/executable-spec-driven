@@ -9,6 +9,7 @@
 //   - 仕様のタグ（spec/#<issue番号>/<番号>）を打つ・動かす・消す操作は、誰の呼び出しでもブロックする。タグを打つことは人間の承認のため
 //   - .git/ の中のファイルの直接の書き換えは、誰の呼び出しでもブロックする（ref を書き換えてタグを動かせるため）
 //   - dev・refactor のサブエージェント（agent_type が dev- か refactor- で始まる）による .claude/ の下の書き換えをブロックする
+//   - PR のマージと自動マージの予約は、誰の呼び出しでもブロックする。CI のゲートの合格を確かめる .claude/merge-pr.mjs だけをマージの経路にするため
 //
 // 検査方式:
 //   コマンド文字列全体への正規表現マッチ。複合コマンド（; && || | サブシェル バッククォート）内の
@@ -36,6 +37,7 @@ const GIT = "git(?:\\s+(?:-[Cc]\\s+\\S+|--?[\\w-]+(?:=\\S+)?))*\\s+";
 //   forbidden: 回復不能な操作。無条件ブロック
 //   manual:    未コミット作業・追跡外ファイルを破棄しうる操作。ブロックし、ユーザーの手動実行に委ねる
 //   approval:  タグの操作。人間の承認として扱うため、ブロックしてユーザーの手動実行に委ねる
+//   merge:     PR のマージ。ブロックし、.claude/merge-pr.mjs に委ねる
 //
 // pattern はコマンド開始位置（CMD_PREFIX）に続く部分を文字列で書く。
 // 上から順に評価して最初にマッチした 1 件を採用するため、
@@ -133,6 +135,18 @@ const RULES = [
     summary: "タグを作る・消しうる gh release create / delete / edit",
     pattern: "gh\\s+release\\s+(?:create|delete|edit)\\b",
   },
+  {
+    id: "gh-pr-merge",
+    category: "merge",
+    summary: "PR をマージする・自動マージを予約する gh pr merge",
+    pattern: "gh\\s+pr\\s+merge\\b",
+  },
+  {
+    id: "gh-api-merge",
+    category: "merge",
+    summary: "PR をマージする・自動マージを予約する gh api（pulls/<番号>/merge・mergePullRequest・enablePullRequestAutoMerge）",
+    pattern: "gh\\s+api(?=[^;&|\\n]*(?:pulls/\\d+/merge\\b|mergePullRequest|enablePullRequestAutoMerge))",
+  },
 ];
 
 // ファイルを書くツールの検査（Bash 以外）。path は解決済みの絶対パス
@@ -182,6 +196,11 @@ const CATEGORY_MESSAGES = {
   approval: [
     "理由: 仕様のタグを打つ・動かす・消すことは人間の承認として扱うため、Claude からは実行できません。",
     "代替手順: 実行したいコマンドをユーザーに示し、ユーザー自身が Claude の外のターミナルで実行するよう依頼してください。",
+    "フラグ・表現・実行経路を変えた再実行を試みないでください。",
+  ],
+  merge: [
+    "理由: 必須のチェックがないリポジトリでは、CI のゲートが不合格でもマージされるため、Claude からは直接マージできません。",
+    "代替手順: `node .claude/merge-pr.mjs --issue <issue番号> --pr <PR番号>` を実行してください。CI のゲートを走り直させ、合格したときだけマージします。",
     "フラグ・表現・実行経路を変えた再実行を試みないでください。",
   ],
   gate: [

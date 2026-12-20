@@ -165,20 +165,6 @@ spec_tag_ruleset_exists() {
   return 1
 }
 
-enable_auto_merge() {
-  local repo="$1" out
-  if ! out="$(gh api -X PATCH "repos/$repo" -F allow_auto_merge=true 2>&1 >/dev/null)"; then
-    not_done+=("auto-merge の許可: $(gh_error "$out")")
-    return
-  fi
-  # 使えないプランでは、エラーにならずに設定が無視されることがあるので、読み直して確かめる
-  if [[ "$(gh api "repos/$repo" --jq .allow_auto_merge 2>/dev/null)" == true ]]; then
-    added+=("GitHub: auto-merge を許可した")
-  else
-    not_done+=("auto-merge の許可: GitHub が設定を受け付けませんでした（プランによっては、プライベートリポジトリで使えません）")
-  fi
-}
-
 create_spec_tag_ruleset() {
   local repo="$1" out status=0
   out="$(spec_tag_ruleset_exists "$repo")" || status=$?
@@ -218,7 +204,6 @@ setup_github() {
   fi
   echo
   echo "GitHub のリポジトリ $repo に、次の設定をします:"
-  echo "  - auto-merge を許可する"
   echo "  - タグ spec/** の移動と削除を禁止するルールセットを作る（bypass は GitHub Actions だけ）"
   printf '設定しますか？ [y/N] '
   if ! read -r answer 2>/dev/null </dev/tty; then
@@ -230,7 +215,6 @@ setup_github() {
     not_done+=("GitHub の設定: N と答えたので、とばしました")
     return
   fi
-  enable_auto_merge "$repo"
   create_spec_tag_ruleset "$repo"
 }
 
@@ -262,7 +246,7 @@ main() {
   info "v2 のファイルを置く（すでにあれば上書きする）: $TARGET"
   copy_tree \
     .claude/agents .claude/skills \
-    .claude/block-destructive-commands.mjs .claude/gate.mjs .claude/spec-tag.mjs \
+    .claude/block-destructive-commands.mjs .claude/gate.mjs .claude/spec-tag.mjs .claude/merge-pr.mjs \
     scripts/start-issue.sh \
     .github/ISSUE_TEMPLATE .github/pull_request_template.md
   chmod +x "$TARGET/scripts/start-issue.sh"
