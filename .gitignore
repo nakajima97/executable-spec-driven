@@ -1,5 +1,6 @@
 # Eval workspaces (intermediate outputs from skill evaluation process)
 .claude/skills/*-workspace/
+.claude/skills/*/evals/results/
 
 # dotfiles (unrelated to this project)
 .bash_profile
